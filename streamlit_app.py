@@ -1,4 +1,4 @@
-"""PROTUOLIUKO GALIMYBIŲ CENTRAS V23 · Practical creator dashboard.
+"""PROTUOLIUKO GALIMYBIŲ CENTRAS V24 · Practical creator dashboard.
 
 All 68 original topics / 200 detailed ideas / original events are retained.
 No sales, GSC, GA4 or competitor demand metrics are fabricated.
@@ -17,6 +17,7 @@ import streamlit as st
 
 from radar import catalog as cat, school, signals as sg
 from radar import transformer as tr
+from radar import idea_details_v24 as id24
 from radar.crawler import CrawlConfig
 from radar.opportunities import create_actions, promote_actions, improve_actions, filter_by_time
 from radar.products import analyse_all
@@ -25,7 +26,7 @@ from radar.topics import AGE_GROUPS, evaluate_all, load_topics
 from radar.ui import esc, header, inject_css, product_card, render
 from radar.weekly import upcoming_events
 
-st.set_page_config(page_title="Protuoliuko galimybių centras · V23", page_icon="🎯", layout="wide")
+st.set_page_config(page_title="Protuoliuko galimybių centras · V24", page_icon="🎯", layout="wide")
 inject_css(st)
 st.markdown("""<style>
 /* V23: šviesus, aiškus veiksmų dizainas */
@@ -138,6 +139,13 @@ def show_actions(actions: list, empty_msg: str, max_items: int = 4):
         return
     for a in actions[:max_items]:
         render(st, action_html(a))
+        if a.kind == "kurti":
+            found = id24.match_action(a, ALL_TOPICS)
+            if found is not None:
+                with st.expander("🔎 Konkrečios užduotys ir ChatGPT rinkinys", expanded=False):
+                    idea_topic, selected_idea = found
+                    safe_id = __import__("hashlib").sha1((idea_topic.id + ":" + selected_idea.title).encode("utf-8")).hexdigest()[:12]
+                    id24.render_idea(st, idea_topic, selected_idea, ANALYSED, TODAY, key="v24_action_" + safe_id)
 
 
 def _market_rows():
@@ -154,7 +162,7 @@ def signal_count():
     return len(signals)
 
 
-render(st, header("GALIMYBIŲ CENTRAS · V23 · ką kurti, reklamuoti ir patobulinti"))
+render(st, header("GALIMYBIŲ CENTRAS · V24 · ką kurti, reklamuoti ir patobulinti"))
 st.markdown("### Ką verta daryti dabar?")
 st.caption("Sprendimų ekranas: kelios konkrečios galimybės. Visa V21 temų ir progų bazė išsaugota atskiruose skirtukuose.")
 
@@ -392,6 +400,7 @@ with TABS[2]:
     picked_topics.sort(key=lambda t: (t.area, t.name))
     n_ideas = sum(len(t.ideas) for t in picked_topics)
     st.markdown(f"**Rasta {len(picked_topics)} temų ir {n_ideas} konkrečių idėjų.**")
+    id24.library_picker(st, picked_topics, ANALYSED, TODAY)
     limit = st.session_state.get("v22_library_limit", 24)
     for tp in picked_topics[:limit]:
         ti = next((r for r in TOPICS if r.topic.id == tp.id), None)
