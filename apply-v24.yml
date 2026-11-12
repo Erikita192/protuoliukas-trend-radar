@@ -1,0 +1,60 @@
+name: Pritaikyti V24 galimybių centrui
+"on":
+  push:
+    branches: [main]
+    paths:
+      - 'upgrade_v24.py'
+      - 'radar/idea_details_v24.py'
+      - 'tests/test_v24_ideas.py'
+      - '.github/workflows/apply-v24.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Upgrade existing V23, keeping existing data and functionality
+        run: python upgrade_v24.py
+      - name: Validate Python and run V24 tests
+        run: |
+          python -m py_compile streamlit_app.py radar/idea_details_v24.py upgrade_v24.py
+          python -m unittest discover -s tests -p 'test_v24_ideas.py' -v
+      - name: Commit only the upgraded app
+        run: |
+          if ! git diff --quiet -- streamlit_app.py; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git add streamlit_app.py
+            git commit -m 'V24: išsamios idėjos, pavyzdžiai ir ChatGPT užklausos'
+            git push
+          fi
+      - name: Build complete V24 ZIP from existing repository
+        run: |
+          python - <<'PYZIP'
+          import zipfile
+          from pathlib import Path
+          base = Path('.')
+          output = Path('protuoliukas_galimybiu_centras_v24.zip')
+          forbidden = {'.git', '__pycache__', '.pytest_cache', '.venv', 'venv', 'node_modules'}
+          with zipfile.ZipFile(output, 'w', zipfile.ZIP_DEFLATED, compresslevel=7) as archive:
+              for path in sorted(base.rglob('*')):
+                  if not path.is_file() or any(piece in forbidden for piece in path.parts):
+                      continue
+                  if path.name in {'.env', 'secrets.toml'} or path.suffix in {'.pyc', '.pyo'}:
+                      continue
+                  if path.name == output.name:
+                      continue
+                  archive.write(path, arcname=path.as_posix())
+          print('V24 ZIP:', output, 'size:', output.stat().st_size, 'bytes')
+          PYZIP
+      - name: Attach downloadable complete V24 archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: protuoliukas_galimybiu_centras_v24
+          path: protuoliukas_galimybiu_centras_v24.zip
+          if-no-files-found: error
