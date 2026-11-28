@@ -1,4 +1,4 @@
-"""Protuoliuko galimybiu centras V25: vieno failo atnaujinimas.
+"""Protuoliuko galimybiu centras V25: konkrečios užduotys (turinio pataisa).
 
 Pakeiskite esamos GitHub saugyklos upgrade_v24.py situo failu.
 Esamas .github/workflows/apply-v24.yml automatiskai paleis ji po commit.
@@ -209,37 +209,23 @@ def schedule(rows: list[dict], reference: date, year: str, grade: int,
     return output
 
 
-def ideas_for(topic: str, subject: str, age: str = "") -> list[str]:
-    """3 redakciniai skirtingos veiksmu mechanikos pavyzdziai."""
-    if "muzik" in subject.casefold():
-        return [
-            f"Ritmo detektyvas: mokinys išgirsta 3 trumpas ritmines sekas ir parenka, kuri atitinka temą „{topic}“; atsakymą paaiškina.",
-            f"Surask pasikeitimą: klausosi dviejų trumpų garsinių pavyzdžių ir pastebi tempo, trukmės arba tembro skirtumą, susietą su tema „{topic}“.",
-            f"Sukurk savo variantą: iš 4 garso ar ritmo elementų sudėlioja naują seką ir argumentuoja pasirinkimą pagal „{topic}“.",
-        ]
-    if "geograf" in subject.casefold():
-        return [
-            f"Žemėlapio tyrimas: susieja 5 sutartinius ženklus arba vietas su duomenimis, reikalingais temai „{topic}“.",
-            f"Klaidos paieška: pateikiami 3 teiginiai apie „{topic}“; mokinys randa klaidingą ir pataiso remdamasis žemėlapiu arba schema.",
-            f"Priežasties–pasekmės grandinė: sudėlioja 4 korteles, aiškinančias geografinį reiškinį „{topic}“.",
-        ]
-    if "matematik" in subject.casefold():
-        return [
-            f"Sukonstruok modelį: vaikas konkrečiais objektais ar figūromis atvaizduoja 3 skirtingus „{topic}“ atvejus.",
-            f"Klaidos detektyvas: trijuose sprendimuose randa neteisingą žingsnį ir paaiškina taisymą (tema „{topic}“).",
-            f"Kintančių sąlygų uždavinys: palygina du panašius uždavinius, kuriuose pakeistas vienas dydis, ir nustato poveikį atsakymui.",
-        ]
-    if age:
-        return [
-            f"Surask porą: vaikas pagal dvi ryškias iliustracijas atrenka temą „{topic}“ atitinkantį objektą; netinkamas švelniai grįžta.",
-            f"Kas pasikeitė? Parodoma ta pati situacija prieš ir po vieno aiškaus pokyčio; vaikas jį nurodo arba parodo.",
-            f"Sutvarkyk seką: 3 iliustruotus veiksmus sudėlioja tinkama tvarka; suaugusysis įvardija, kas įvyko.",
-        ]
-    return [
-        f"Palygink du pavyzdžius: mokinys išvardija po 2 jų panašumus ir skirtumus, susijusius su „{topic}“.",
-        f"Ištaisyk klaidą: iš 3 teiginių atrenka netikslų, paaiškina ir pateikia taisyklingą variantą.",
-        f"Pritaikyk žinias: pagal naują realaus gyvenimo situaciją pasiūlo sprendimą ir pagrindžia jį „{topic}“ sąvokomis.",
-    ]
+def ideas_for(topic: str, subject: str, age: str = "", grade: int = 0,
+              level: str = "Mokyklinis ugdymas") -> list[str]:
+    """Only real, topic-specific editorial examples; never fake 3 generic tasks."""
+    if level == "Ikimokyklinis ugdymas":
+        record = EARLY_CURATED.get((age, subject))
+        return list(record[1]) if record and record[0] == topic else []
+    if level == "Priešmokyklinis ugdymas":
+        record = PRE_CURATED.get(subject)
+        return list(record[1]) if record and record[0] == topic else []
+    for name, examples in GRADE_CURATED.get(subject, {}).get(grade, []):
+        if name == topic:
+            return list(examples)
+    band = _band_for(grade, subject)
+    for name, examples in OTHER_CURATED.get(subject, {}).get(band, []):
+        if name == topic:
+            return list(examples)
+    return []
 
 
 def prompt_for(level: str, grade: str, subject: str, age: str, topic: str, examples: list[str],
@@ -251,7 +237,8 @@ def prompt_for(level: str, grade: str, subject: str, age: str, topic: str, examp
             f"Oficialios programos šaltinis: {source_url}.\n"
             f"SVARBU: patikrink aktualią oficialios programos redakciją, neišgalvok konkrečios mokymo savaitės.\n"
             f"Pateik išbaigtą 24–40 užduočių rinkinį, suskirstytą į 3 sudėtingumo lygius, su teisingais atsakymais, klaidų taisymu, variacijomis.\n"
-            f"Pateiktų mechanikų pavyzdžiai (išplėtok savitai):\n" +
+            f"Užduotys privalo remtis tikru šios temos turiniu: pateik skaičius, situacijas, atsakymus, veiksmus; nepervadink bendrinių šablonų.\n"
+            f"Redakciniai pavyzdžiai, jei parengti (išplėtok savitai):\n" +
             "\n".join(f"{i}. {ex}" for i, ex in enumerate(examples, 1)) +
             "\nNekopijuok kitų autorių iliustracijų ar tekstų; pasiūlyk originalią vizualinę kryptį ir aiškius kūrimo žingsnius PDF, PPT arba HTML formatui.")
 
@@ -287,27 +274,945 @@ def _try_live_source(url: str) -> dict:
 
 
 
-GRADE_EDITORIAL = {'Matematika': {1: ['Skaičiai iki 20', 'Sudėtis ir atimtis', 'Figūrų atpažinimas'], 2: ['Dviženkliai skaičiai', 'Daugybos prasmė', 'Laikas ir pinigai'], 3: ['Daugyba ir dalyba', 'Trupmena kaip dalis', 'Perimetras'], 4: ['Veiksmai su didesniais skaičiais', 'Trupmenos', 'Plotas ir duomenys'], 5: ['Natūralieji skaičiai', 'Paprastosios trupmenos', 'Kampų matavimas'], 6: ['Procentų pradmenys', 'Santykiai ir proporcijos', 'Geometrinių figūrų plotai'], 7: ['Neigiamieji skaičiai', 'Algebrinės išraiškos', 'Lygtys'], 8: ['Tiesinės funkcijos', 'Lygčių sistemos', 'Statistika'], 9: ['Kvadratinės funkcijos', 'Nelygybės', 'Panašūs trikampiai'], 10: ['Trigonometrija', 'Funkcijų grafikai', 'Erdvinė geometrija'], 11: ['Sekos', 'Trigonometrinės funkcijos', 'Išvestinės įvadas'], 12: ['Išvestinės taikymas', 'Integralų pradmenys', 'Egzamino uždavinių strategijos']}, 'Muzika': {1: ['Garsų aukštis', 'Ritmo atkartojimas', 'Muzika ir judesys'], 2: ['Ritmo piešiniai', 'Dainos frazės', 'Instrumentų garsai'], 3: ['Metriniai akcentai', 'Melodijos kryptis', 'Muzikos nuotaika'], 4: ['Natų ir pauzių trukmės', 'Instrumentų šeimos', 'Muzikinė forma'], 5: ['Ritmas ir metras', 'Melodijos motyvai', 'Liaudies muzikos bruožai'], 6: ['Muzikos formos', 'Instrumentų tembrai', 'Muzikos žanrai'], 7: ['Muzikos stiliai ir epochos', 'Daugiabalsiškumas', 'Muzika ir kultūra'], 8: ['Muzikos technologijos', 'Populiariosios muzikos žanrai', 'Muzikos analizė'], 9: ['Muzikos istorija', 'Kūrinio struktūra', 'Muzika ir visuomenė'], 10: ['Interpretacijų palyginimas', 'Šiuolaikinė muzika', 'Muzikinis projektas'], 11: ['Muzikos kalbos analizė', 'Epochų kūriniai', 'Muzikos kūryba'], 12: ['Muzikos interpretacija', 'Autorinis projektas', 'Muzikos kontekstai']}, 'Geografija': {6: ['Žemėlapio ženklai', 'Mastelis ir atstumai', 'Žemynai ir vandenynai'], 7: ['Europos geografija', 'Klimato juostos', 'Gyventojų pasiskirstymas'], 8: ['Pasaulio regionai', 'Migracija', 'Ūkinė veikla'], 9: ['Lietuvos geografinė padėtis', 'Lietuvos gamtiniai regionai', 'Lietuvos ūkis'], 10: ['Globalizacija', 'Klimato kaita', 'Urbanizacija'], 11: ['Geografiniai tyrimai', 'Geopolitiniai regionai', 'Ekonominiai ryšiai'], 12: ['Regionų analizė', 'Aplinkosauga', 'Geografinės informacijos interpretavimas']}, 'Lietuvių kalba ir literatūra': {1: ['Garsai ir raidės', 'Skiemenų sudarymas', 'Trumpų sakinių skaitymas'], 2: ['Sakinių sudarymas', 'Teksto įvykių seka', 'Žodžių rašyba'], 3: ['Teksto veikėjai', 'Kalbos dalių pradmenys', 'Pasakojimo planas'], 4: ['Pagrindinė mintis', 'Tiesioginė kalba', 'Pasakojimo kūrimas'], 5: ['Teksto tema', 'Daiktavardžio formos', 'Pasakojimo struktūra'], 6: ['Veiksmažodžio vartojimas', 'Teksto argumentai', 'Veikėjo analizė'], 7: ['Sakinio sandara', 'Teksto stilius', 'Pasakojimo analizė'], 8: ['Argumentuotas rašymas', 'Sakinio dalių ryšiai', 'Literatūros žanrai'], 9: ['Samprotavimo struktūra', 'Literatūrinė interpretacija', 'Raiškos priemonės'], 10: ['Literatūros kontekstai', 'Argumentavimo strategijos', 'Tekstų lyginimas'], 11: ['Literatūros epochos', 'Analitinis rašinys', 'Autoriaus pozicija'], 12: ['Kūrinio interpretacija', 'Probleminis rašinys', 'Teksto analizė']}}
+# Redakcinės, iš anksto parašytos konkrečios užduotys. Tai nėra oficialūs savaitiniai planai.
+GRADE_CURATED = {'Geografija': {6: [('Žemėlapio ženklai',
+                     ('Pagal legendą žemėlapyje suranda stotį, tiltą ir mišką; pažymi tris tinkamus ženklus.',
+                      'Iš keturių sutartinių ženklų atpažįsta aukščio tašką ir vandens telkinį.',
+                      'Pagal maršruto schemą nurodo, kuriame posūkyje reikia pereiti tiltą.')),
+                    ('Mastelis ir atstumai',
+                     ('Žemėlapyje 1 cm atitinka 2 km; išmatuoja 3,5 cm ir apskaičiuoja 7 km.',
+                      'Palygina mastelius 1:10 000 ir 1:100 000, nustato, kuriame matyti daugiau detalių.',
+                      'Pagal 1:50 000 mastelį 4 cm atstumą paverčia 2 km ir patikrina vienetus.'))],
+                7: [('Europos geografija',
+                     ('Tuščiame Europos žemėlapyje pažymi Baltijos jūrą, Alpes ir Pirėnų pusiasalį.',
+                      'Pagal klimato diagramas atskiria Viduržemio jūros ir Šiaurės Europos vietoves.',
+                      'Iš trijų valstybių kortelių atrenka dvi, turinčias sieną su Baltijos jūra.')),
+                    ('Klimato juostos',
+                     ('Pagal temperatūros ir kritulių diagramas atskiria tropinį ir vidutinių platumų '
+                      'klimatą.',
+                      'Žemėlapyje nuspalvina platumų juostas ir priskiria joms pateiktus klimato požymius.',
+                      'Palygina dviejų miestų sausio ir liepos temperatūras, nusprendžia, kuriame didesnė '
+                      'metinė amplitudė.'))],
+                8: [('Pasaulio regionai',
+                     ('Pagal tris duomenis – gyventojų tankį, klimatą ir ūkį – palygina du pasaulio '
+                      'regionus.',
+                      'Žemėlapyje pažymi Andų kalnus, Sacharą ir Himalajus, susieja su žemynais.',
+                      'Iš pateiktų diagramų nustato, kuriame regione didesnė urbanizacijos dalis.')),
+                    ('Migracija',
+                     ('Iš migracijos rodyklių žemėlapyje nustato dvi išvykimo ir vieną atvykimo kryptį.',
+                      'Pagal 500 atvykusiųjų ir 650 išvykusiųjų apskaičiuoja migracijos saldo −150.',
+                      'Prie pateiktų situacijų priskiria ekonomines, politines ar aplinkos migracijos '
+                      'priežastis.'))],
+                9: [('Lietuvos geografinė padėtis',
+                     ('Lietuvos žemėlapyje pažymi kaimynines valstybes ir Baltijos jūrą.',
+                      'Pagal du miestus – Vilnių ir Klaipėdą – nustato, kuris arčiau Baltijos jūros.',
+                      'Iš keturių geografinių teiginių atrenka neteisingą apie Lietuvos kaimynus ir jį '
+                      'pataiso.')),
+                    ('Lietuvos gamtiniai regionai',
+                     ('Žemėlapyje atskiria Žemaičių aukštumą, Vidurio Lietuvos žemumą ir Baltijos pajūrį.',
+                      'Pagal aukščio spalvų skalę palygina du Lietuvos reljefo profilius.',
+                      'Iš trijų nuotraukų pasirenka, kuri labiausiai atitinka pajūrio kopų kraštovaizdį.'))],
+                10: [('Globalizacija',
+                      ('Pagal išgalvoto telefono gamybos grandinę keturiose šalyse sujungia žaliavas, '
+                       'surinkimą ir pardavimą.',
+                       'Palygina dvi prekybos diagramas ir nustato, kuriame regione didesnis eksportas.',
+                       'Iš tiekimo grandinės kortelių parodo, kur gali sutrikti pristatymas užsidarius '
+                       'vienam uostui.')),
+                     ('Klimato kaita',
+                      ('Iš 30 metų temperatūros grafiko nustato bendrą šiltėjimo tendenciją.',
+                       'Palygina du anglies dioksido išmetimo scenarijus ir nurodo, kuriame kreivė kyla '
+                       'greičiau.',
+                       'Pagal potvynio rizikos žemėlapį atrenka du infrastruktūros apsaugos sprendimus.'))],
+                11: [('Geografiniai tyrimai',
+                      ('Pagal 10 matavimų lentelę sudaro kritulių stulpelinę diagramą ir apskaičiuoja '
+                       'vidurkį.',
+                       'Žemėlapyje pasirenka tris stebėjimo taškus upės taršos tyrimui ir pagrindžia vietas.',
+                       'Palygina du duomenų šaltinius pagal metus, mastelį ir patikimumą.')),
+                     ('Geopolitiniai regionai',
+                      ('Palygina dviejų regionų prekybos ir transporto žemėlapius, išskiria bendrą '
+                       'koridorių.',
+                       'Pagal tris geopolitinio įvykio aprašus nustato galimas pasekmes energijos tiekimui.',
+                       'Sukuria dviejų valstybių interesų schemą, aiškiai atskirdamas faktus ir '
+                       'interpretacijas.'))],
+                12: [('Regionų analizė',
+                      ('Pagal BVP vienam gyventojui, gyvenimo trukmę ir urbanizaciją palygina du regionus.',
+                       'Žemėlapyje ir diagramoje randa prieštaravimą tarp absoliutaus gyventojų skaičiaus ir '
+                       'tankio.',
+                       'Iš trijų vystymosi rodiklių parengia argumentuotą regiono aprašą, nurodydamas '
+                       'duomenų ribas.')),
+                     ('Aplinkosauga',
+                      ('Pagal upės vandens kokybės lentelę nustato, kuriame matavimo taške didžiausia tarša.',
+                       'Palygina trijų atliekų tvarkymo sprendimų poveikį pagal pateiktus rodiklius.',
+                       'Žemėlapyje parenka vietą naujam žaliajam koridoriui, atsižvelgdamas į buveinių '
+                       'jungtis.'))]},
+ 'Lietuvių kalba ir literatūra': {1: [('Garsai ir raidės',
+                                       ('Prie paveikslėlio „lapė“ iš L, M ir S raidžių parenka pirmąją raidę '
+                                        'L.',
+                                        'Žodį „sala“ suskaido į keturis garsus ir kiekvienam padeda po '
+                                        'akmenuką.',
+                                        'Iš „namas“, „nosis“, „saulė“ atrenka du žodžius, prasidedančius N '
+                                        'garsu.')),
+                                      ('Skiemenų sudarymas',
+                                       ('Iš skiemenų LA ir PĖ sudeda žodį „lapė“ pagal paveikslėlį.',
+                                        'Žodyje „saulė“ pažymi du skiemenis SAU–LĖ.',
+                                        'Iš trijų skiemenų MA, ŠI, NA sudėlioja „mašina“, papildydamas '
+                                        'trūkstamą skiemenį.'))],
+                                  2: [('Sakinių sudarymas',
+                                       ('Iš kortelių „Katinas“, „miega“, „ant kilimo“ sudeda sakinį ir '
+                                        'padeda tašką.',
+                                        'Prie paveikslėlio, kuriame lyja, parenka sakinį „Lauke lyja“, o ne '
+                                        '„Lauke sninga“.',
+                                        'Sakinį „Mergaitė piešia“ išplečia žodžiais „spalvotą gėlę“.')),
+                                      ('Teksto įvykių seka',
+                                       ('Perskaitęs tris sakinius apie sėklos sodinimą sudėlioja '
+                                        '„pasodino–palaistė–išdygo“.',
+                                        'Randa sakinį, kuris netinka pasakojimo apie pamestą pirštinę '
+                                        'pradžiai.',
+                                        'Iš trijų paveikslėlių parenka istorijos pabaigą, kurioje daiktas '
+                                        'surastas.'))],
+                                  3: [('Teksto veikėjai',
+                                       ('Perskaito trumpą pasakojimą apie berniuką, padėjusį draugui, ir '
+                                        'pažymi jo poelgį.',
+                                        'Pagal veikėjo žodžius „Aš pasidalysiu“ parenka savybę „dosnus“.',
+                                        'Atskiria, ką veikėjas iš tiesų padarė, nuo to, ką apie jį spėja '
+                                        'pasakotojas.')),
+                                      ('Kalbos dalių pradmenys',
+                                       ('Sakinyje „Žalias paukštis skrenda“ nuspalvina daiktavardį, būdvardį '
+                                        'ir veiksmažodį.',
+                                        'Iš žodžių „bėga“, „mėlynas“, „stalas“ atrenka veiksmą reiškiantį '
+                                        'žodį.',
+                                        'Prie daiktavardžio „namas“ parenka tinkamą būdvardį „aukštas“.'))],
+                                  4: [('Pagrindinė mintis',
+                                       ('Iš keturių sakinių teksto apie miško saugojimą pasirenka '
+                                        'tinkamiausią pagrindinę mintį.',
+                                        'Atskiria pasakojimo temą „draugystė“ nuo minties „draugui svarbu '
+                                        'padėti“.',
+                                        'Iš trijų pavadinimų parenka tą, kuris apibendrina tekstą, o ne vien '
+                                        'vieną detalę.')),
+                                      ('Tiesioginė kalba',
+                                       ('Sakinyje „Mama pasakė: „Grįžk laiku!““ pažymi autoriaus žodžius ir '
+                                        'tiesioginę kalbą.',
+                                        'Iš dviejų dialogų pasirenka taisyklingai parašytą su brūkšniu.',
+                                        'Pataiso trūkstamus skyrybos ženklus trumpame dviejų veikėjų '
+                                        'pokalbyje.'))],
+                                  5: [('Teksto tema',
+                                       ('Perskaito 120 žodžių pasakojimą apie upelio valymą ir iš trijų '
+                                        'variantų pasirenka jo temą.',
+                                        'Tekste atskiria faktą „surinko penkis maišus šiukšlių“ nuo '
+                                        'autoriaus vertinimo.',
+                                        'Sugalvoja pavadinimą, apimantį visą pasakojimą, o ne tik pirmą '
+                                        'pastraipą.')),
+                                      ('Daiktavardžio formos',
+                                       ('Sakinyje „Mokiniai eina į mokyklą“ nustato žodžio „mokyklą“ '
+                                        'linksnį.',
+                                        'Iš trijų formų „medis“, „medžio“, „medžiui“ parenka kilmininką.',
+                                        'Suderina daiktavardžio linksnį sakinyje „Džiaugiuosi gražiu '
+                                        '____“.'))],
+                                  6: [('Veiksmažodžio vartojimas',
+                                       ('Iš sakinio „Vakar vaikai žaidė kieme“ nustato veiksmažodžio laiką.',
+                                        'Pakeičia „rašau“ į būtojo kartinio laiko formą „rašiau“.',
+                                        'Tekste randa laiko nuoseklumo klaidą: „Vakar einu į mokyklą“.')),
+                                      ('Teksto argumentai',
+                                       ('Tekste apie bibliotekos lankymą atskiria teiginį nuo jį '
+                                        'pagrindžiančio pavyzdžio.',
+                                        'Iš trijų sakinių parenka argumentą teiginiui „Skaityti naudinga“.',
+                                        'Randa argumentą, kuris neparemtas jokiu pateikto teksto faktu.'))],
+                                  7: [('Sakinio sandara',
+                                       ('Sakinyje „Vėjas nurimo, ir vaikai išėjo į lauką“ pažymi dvi '
+                                        'gramatines dalis.',
+                                        'Iš dviejų sakinių sudaro vieną sudėtinį, tinkamai parinkdamas '
+                                        'jungtuką.',
+                                        'Randa skyrybos klaidą prieš jungtuką pateiktame sudėtiniame '
+                                        'sakinyje.')),
+                                      ('Teksto stilius',
+                                       ('Palygina pranešimą apie renginį ir asmeninį laišką, atpažįsta jų '
+                                        'paskirtį.',
+                                        'Paverčia šnekamą sakinį „Čia visai faina“ neutraliu informaciniu '
+                                        'teiginiu.',
+                                        'Iš trijų antraščių pasirenka tinkamiausią mokyklos naujienų '
+                                        'straipsniui.'))],
+                                  8: [('Argumentuotas rašymas',
+                                       ('Teiginiui „Mokyklos kieme reikia daugiau medžių“ parenka du '
+                                        'argumentus.',
+                                        'Iš pastraipos išskiria teiginį, įrodymą ir išvadą.',
+                                        'Pataiso argumentą, kuriame vietoj įrodymo pateiktas tik asmeninis '
+                                        'įspūdis.')),
+                                      ('Sakinio dalių ryšiai',
+                                       ('Sakinyje „Rudenį vaikai parke rinko lapus“ pažymi veiksnį, tarinį '
+                                        'ir aplinkybes.',
+                                        'Pagal klausimus nustato, kurį žodį aiškina pažyminys.',
+                                        'Palygina dvi sakinio sandaras ir nurodo, kaip pasikeitė '
+                                        'akcentas.'))],
+                                  9: [('Samprotavimo struktūra',
+                                       ('Iš keturių pastraipų sudėlioja įžangą, argumentą, kontrargumentą ir '
+                                        'išvadą.',
+                                        'Teiginiui apie socialinius tinklus suformuluoja du skirtingus '
+                                        'argumentus.',
+                                        'Pateiktame samprotavime suranda loginį šuolį tarp argumento ir '
+                                        'išvados.')),
+                                      ('Literatūrinė interpretacija',
+                                       ('Pagal trumpo kūrinio ištrauką nustato veikėjo vidinį konfliktą, '
+                                        'cituodamas dvi vietas.',
+                                        'Atskiria pasakotojo vertinimą nuo veikėjo kalbos.',
+                                        'Palygina du galimus simbolio aiškinimus ir pagrindžia tekstu.'))],
+                                  10: [('Literatūros kontekstai',
+                                        ('Sujungia kūrinio ištraukos motyvą su pateikta istorinio '
+                                         'laikotarpio informacija.',
+                                         'Iš dviejų kontekstų parenka tą, kuris pagrįstai padeda suprasti '
+                                         'veikėjo elgesį.',
+                                         'Tekste pažymi vietas, kuriose atsispindi socialinės aplinkos '
+                                         'įtaka.')),
+                                       ('Argumentavimo strategijos',
+                                        ('Iš trijų argumentų atpažįsta pagrįstą faktais ir paremtą vien '
+                                         'emocija.',
+                                         'Pagal pateiktą kontrargumentą suformuluoja atsakymą, išlaikydamas '
+                                         'pagarbų toną.',
+                                         'Pataiso pastraipą, kurioje išvada negrįžta prie pradinio '
+                                         'teiginio.'))],
+                                  11: [('Literatūros epochos',
+                                        ('Pagal trijų tekstų ištraukas palygina romantizmo ir realizmo '
+                                         'raiškos požymius.',
+                                         'Laiko juostoje susieja kūrinių parašymo laikotarpius su istoriniu '
+                                         'kontekstu.',
+                                         'Atskiria literatūros epochos požymį nuo atsitiktinės teksto '
+                                         'detalės.')),
+                                       ('Analitinis rašinys',
+                                        ('Pagal ištrauką suformuluoja analitinį teiginį apie veikėjo '
+                                         'pasirinkimą.',
+                                         'Sujungia citatą su komentaru, paaiškinančiu, ką ji įrodo.',
+                                         'Pataiso pastraipą, kurioje pateikta citata, bet nėra jos '
+                                         'analizės.'))],
+                                  12: [('Kūrinio interpretacija',
+                                        ('Palygina dvi ištraukas pagal laisvės motyvą ir parenka tekstinius '
+                                         'įrodymus.',
+                                         'Iš pateiktų interpretacijų atrenka tą, kuri geriau remiasi kūrinio '
+                                         'detalėmis.',
+                                         'Paaiškina, kaip pasakotojo perspektyva keičia skaitytojo požiūrį į '
+                                         'konfliktą.')),
+                                       ('Probleminis rašinys',
+                                        ('Probleminiam klausimui „Ar žmogus visada atsakingas už '
+                                         'pasirinkimą?“ suformuluoja dvi pozicijas.',
+                                         'Pagal du literatūrinius pavyzdžius sukuria argumentų planą, '
+                                         'vengdamas siužeto atpasakojimo.',
+                                         'Įvertina išvados pastraipą ir pataiso vietą, kurioje atsirado '
+                                         'naujas nepagrįstas argumentas.'))]},
+ 'Matematika': {1: [('Skaičiai iki 20',
+                     ('Ant boružės sparnų yra 8 ir 5 taškeliai: vaikas suskaičiuoja, kiek jų iš viso, ir '
+                      'parenka skaičiaus kortelę 13.',
+                      'Ekrane 14 obuolių: perkelia 10 į vieną dėžutę, likusius 4 į kitą ir sudaro 14 = 10 + '
+                      '4.',
+                      'Iš skaičių 9, 12 ir 16 suranda, kuris yra tarp 11 ir 15, ir pastato jį ant skaičių '
+                      'tiesės.')),
+                    ('Sudėtis ir atimtis',
+                     ('Ant šakos sėdi 6 paukščiai, atskrenda dar 3: vaikas prideda paukščius ir pasirenka 9.',
+                      'Iš 12 balionų 4 nuskrenda: perbraukia keturis ir suskaičiuoja likusius 8.',
+                      'Iš trijų paveikslėlių pasirenka, kuris rodo veiksmą 7 + 5, o kuris – 12 − 5.'))],
+                2: [('Dviženkliai skaičiai',
+                     ('Iš dviejų dešimčių lazdelių ir septynių kubelių sudeda 27 ir įrašo skaičių.',
+                      'Sukeičia vietomis 36 skaitmenis ir palygina, kuo skiriasi 36 ir 63.',
+                      'Skaičių 48 išskaido į 40 + 8, tada suranda kitą išskaidymą 30 + 18.')),
+                    ('Daugybos prasmė',
+                     ('Į keturias lėkštes sudeda po tris sausainius ir užrašo 3 + 3 + 3 + 3 = 12.',
+                      'Iš 15 žvaigždučių sudaro penkias vienodas grupes ir pasirenka veiksmą 5 × 3.',
+                      'Randa klaidą: prie trijų dėžučių po keturis pieštukus parašyta 3 × 5 = 15; pataiso į '
+                      '12.'))],
+                3: [('Daugyba ir dalyba',
+                     ('Keturiems vaikams po lygiai padalija 24 lipdukus; kiekvienam tenka po 6.',
+                      'Trūkstamą skaičių įrašo į 7 × □ = 42, tikrindamas daugybos lentele.',
+                      'Palygina 36 : 6 ir 36 : 4, paaiškina, kodėl pirmasis dalmuo mažesnis.')),
+                    ('Trupmena kaip dalis',
+                     ('Iš 8 vienodų picos gabalėlių nuspalvina 3 ir pažymi 3/8.',
+                      'Dviejose figūrose parodo 1/2 ir 1/4; pasirenka, kuri dalis didesnė.',
+                      'Randa netaisyklingai padalytą „pusę“ – vienas iš dviejų gabalų aiškiai didesnis – ir '
+                      'pataiso.'))],
+                4: [('Veiksmai su didesniais skaičiais',
+                     ('Apskaičiuoja 2 350 + 1 475 ir iš trijų atsakymų pasirenka 3 825.',
+                      'Iš 6 000 atima 2 480 ir išskaido skaičiavimą į tūkstančius, šimtus ir dešimtis.',
+                      'Randa neteisingą pernešimą stulpeliu sudedant 1 768 ir 459; pataiso žingsnį.')),
+                    ('Trupmenos',
+                     ('Skaičių tiesėje nuo 0 iki 1 pažymi 1/4, 1/2 ir 3/4.',
+                      'Dvi 8 dalių juostas nuspalvina kaip 2/8 ir 4/8, palygina dalis.',
+                      'Iš paveikslėlių parenka, kuriame nuspalvinta 3/6, o kuriame – 3/8.'))],
+                5: [('Natūralieji skaičiai',
+                     ('Iš skaitmenų 2, 0, 7, 5 sudaro didžiausią keturženklį skaičių 7 520.',
+                      'Skaičių 48 305 išskaido pagal skyrius: 40 000 + 8 000 + 300 + 5.',
+                      'Palygina dviejų miestų gyventojų skaičius 18 950 ir 19 085; nustato skirtumą.')),
+                    ('Paprastosios trupmenos',
+                     ('Dvi vienodo dydžio juostos padalytos į 6 ir 3 dalis: mokinys parodo, kodėl 2/6 = 1/3.',
+                      'Surikiuoja 1/2, 3/4 ir 2/3 nuo mažiausios iki didžiausios, naudodamas skaičių tiesę.',
+                      'Iš 24 saldainių 1/4 skiria draugui: apskaičiuoja 6 ir paaiškina dalijimą į lygias '
+                      'grupes.'))],
+                6: [('Procentų pradmenys',
+                     ('Iš 200 taškų surenka 25 %: apskaičiuoja 50 ir nuspalvina ketvirtį juostos.',
+                      'Parduotuvėje 40 € kuprinei taikoma 10 % nuolaida: nustato naują kainą 36 €.',
+                      'Palygina 1/2, 0,5 ir 50 % ir parodo, kodėl visi trys užrašai reiškia tą patį.')),
+                    ('Santykiai ir proporcijos',
+                     ('Sulčių receptui reikia 2 dalių sirupo ir 5 dalių vandens: iš 14 stiklinių dalių '
+                      'nustato 4 ir 10.',
+                      'Žemėlapyje 1 cm atitinka 2 km: 4,5 cm atstumą paverčia į 9 km.',
+                      'Patikrina, ar santykiai 3:4 ir 6:8 yra lygiaverčiai, naudodamas spalvotų langelių '
+                      'tinklelį.'))],
+                7: [('Neigiamieji skaičiai',
+                     ('Temperatūra nuo −4 °C pakyla 7 laipsniais: rodykle ant tiesės nueina iki +3 °C.',
+                      'Nustato, kuris skaičius didesnis: −2 ar −8, ir paaiškina atstumą iki nulio.',
+                      'Nardytojas yra −6 m gylyje, pakyla 4 m: pažymi naują aukštį −2 m.')),
+                    ('Algebrinės išraiškos',
+                     ('Bilietas kainuoja x eurų, o trys bilietai ir 2 € mokestis – 3x + 2; parenka teisingą '
+                      'reiškinį.',
+                      'Kai a = 4, apskaičiuoja 2a + 7 = 15.',
+                      'Ištaisęs 5x + 3x = 8x, randa klaidą teiginyje 5x + 3 = 8x.'))],
+                8: [('Tiesinės funkcijos',
+                     ('Pagal y = 2x + 1 sudaro taškų (0;1), (1;3), (2;5) lentelę.',
+                      'Iš dviejų grafikų pasirenka, kuris atitinka taksi kainą 3 € + 2 € už kilometrą.',
+                      'Grafike pažymi, kur tiesė y = −x + 4 kerta y ašį.')),
+                    ('Lygčių sistemos',
+                     ('Kavinėje arbata ir bandelė kainuoja 5 €, dvi arbatos ir bandelė – 8 €: sudaro sistemą '
+                      'ir randa arbatos kainą 3 €.',
+                      'Grafike randa tiesių y = x + 1 ir y = −x + 5 susikirtimo tašką (2;3).',
+                      'Patikrina, ar pora x = 2, y = 3 tenkina abi pateiktas lygtis.'))],
+                9: [('Kvadratinės funkcijos',
+                     ('Sudaro y = x² − 4 reikšmių lentelę, kai x = −2, −1, 0, 1, 2.',
+                      'Iš grafiko nustato parabolės y = (x − 2)² viršūnę (2;0).',
+                      'Palygina y = x² ir y = x² + 3 grafikus, nustato poslinkį 3 vienetais aukštyn.')),
+                    ('Nelygybės',
+                     ('Nelygybės 3x + 2 > 11 sprendinius pažymi skaičių tiesėje (x > 3).',
+                      'Parenka sveikuosius x, kurie tenkina −2 ≤ x < 3.',
+                      'Randa klaidą sprendžiant −2x > 6, kai mokinys nepakeitė nelygybės ženklo.'))],
+                10: [('Trigonometrija',
+                      ('Stačiajame trikampyje, kai priešpriešinis statinis 3, o įžambinė 5, nustato sin α = '
+                       '3/5.',
+                       'Iš 30° kampo ir 10 m įžambinės apskaičiuoja priešpriešinį statinį 5 m.',
+                       'Pagal stačiojo trikampio brėžinį atskiria sin, cos ir tg santykius.')),
+                     ('Funkcijų grafikai',
+                      ('Nustato, kur funkcijos y = x² − 9 grafikas kerta x ašį (−3 ir 3).',
+                       'Pagal du grafikus parenka, kuris rodo tiesinį, o kuris – kvadratinį augimą.',
+                       'Iš grafiko perskaito funkcijos didėjimo ir mažėjimo intervalus.'))],
+                11: [('Sekos',
+                      ('Sekai 3, 7, 11, 15 nustato skirtumą d = 4 ir parašo penktą narį 19.',
+                       'Geometrinėje sekoje 2, 6, 18, 54 nustato vardiklį q = 3.',
+                       'Palygina, kiek išaugs 100 € suma kasmet pridedant 10 € ir kasmet didinant 10 %.')),
+                     ('Trigonometrinės funkcijos',
+                      ('Pagal vienetinį apskritimą nurodo sin 0° = 0 ir cos 0° = 1.',
+                       'Palygina sin x ir sin(x − π/2) grafikus, nustato poslinkį.',
+                       'Nurodo sinuso funkcijos periodą 2π ir amplitudę 1 pateiktame grafike.'))],
+                12: [('Išvestinės taikymas',
+                      ('Funkcijai f(x) = x² − 6x randa kritinį tašką x = 3 ir nustato minimumą.',
+                       'Judėjimo keliui s(t) = t² + 2t apskaičiuoja momentinį greitį t = 3.',
+                       'Pagal išvestinės ženklų lentelę nustato funkcijos didėjimo ir mažėjimo intervalus.')),
+                     ('Integralų pradmenys',
+                      ('Apskaičiuoja ∫ nuo 0 iki 2 funkcijos 2x dx ir interpretuoja plotą 4.',
+                       'Palygina stačiakampių sumas po y = x grafiku intervale [0;2].',
+                       'Randa pirmykštę funkcijai f(x) = 3x² ir patikrina išvesdamas.'))]},
+ 'Muzika': {1: [('Garsų aukštis',
+                 ('Išgirsta du mokytojo sugrotus garsus ir pasirenka, kuris aukštesnis – pirmasis ar '
+                  'antrasis.',
+                  'Pagal tris garsus „žemas–aukštas–žemas“ sudėlioja tris rodykles ↓ ↑ ↓.',
+                  'Iš paveikslėlių parenka mažą varpelį, kurio garsas dažniausiai aukštesnis už didelio '
+                  'varpo garsą.')),
+                ('Ritmo atkartojimas',
+                 ('Pakartoja plojimais ritmą „ploju–ploju–pauzė–ploju“.',
+                  'Keturiuose langeliuose sudėlioja plojimo ir tylos ženklus pagal išgirstą ritmą.',
+                  'Iš dviejų ritmų suranda tą, kuriame pauzė yra antroje, o ne trečioje vietoje.'))],
+            2: [('Ritmo piešiniai',
+                 ('Pagal ritmą „ta ta ti-ti ta“ sudėlioja dvi ketvirtines, dvi aštuntines ir ketvirtinę.',
+                  'Paklauso ritminės sekos ir parenka ją iš trijų užrašytų variantų.',
+                  'Nurodo, kuriame iš dviejų ritmų pasikeitė paskutinės dvi trukmės.')),
+                ('Instrumentų garsai',
+                 ('Paklauso fleitos, būgno ir smuiko garso pavyzdžių ir sujungia su instrumentų '
+                  'paveikslėliais.',
+                  'Atpažįsta, kuris garsas yra mušamasis, o kuris – pučiamasis.',
+                  'Iš trijų įrašų išrenka tą, kuriame girdėti tik styginis instrumentas.'))],
+            3: [('Metriniai akcentai',
+                 ('Klausydamas 3/4 metro išgirsta stiprų pirmąjį dūžį ir pažymi jį spalva.',
+                  'Palygina 2/4 ir 3/4 metro plojimus, suskaičiuoja, kiek dūžių kartojasi iki akcento.',
+                  'Randa netaisyklingą keturių dūžių grupę, kurioje akcentas pažymėtas antroje vietoje.')),
+                ('Melodijos kryptis',
+                 ('Klausydamas trijų garsų „do–mi–sol“ parodo aukštyn kylančią melodijos liniją.',
+                  'Iš natų sekos „sol–mi–do“ pasirenka žemyn leidžiantįsi grafą.',
+                  'Palygina dvi melodijas ir nurodo, kurioje vidurinis garsas aukščiausias.'))],
+            4: [('Natų ir pauzių trukmės',
+                 ('Sukomplektuoja 4/4 taktą iš dviejų ketvirtinių ir vienos pusinės natos.',
+                  'Iš trijų taktų pasirenka tą, kuriame ketvirtinė pauzė užima vieną dūžį.',
+                  'Pataiso 4/4 taktą, kuriame sudėtos penkios ketvirtinės natos.')),
+                ('Instrumentų šeimos',
+                 ('Suskirsto smuiką, violončelę, fleitą ir trimitą į styginius bei pučiamuosius.',
+                  'Paklauso klarneto ir smuiko tembrų ir parenka instrumentų šeimas.',
+                  'Randa netinkamą instrumentą: tarp trijų styginių įdėtas būgnas.'))],
+            5: [('Ritmas ir metras',
+                 ('Iš ketvirtinių ir aštuntinių natų sudeda taisyklingą 4/4 taktą: dvi ketvirtinės ir '
+                  'keturios aštuntinės.',
+                  'Palygina 3/4 ir 4/4 taktų pavyzdžius, suskaičiuoja stipriuosius dūžius ir parenka metro '
+                  'žymą.',
+                  'Randa 4/4 takte penktą perteklinį ketvirtinės trukmės dūžį ir pataiso ritmą.')),
+                ('Melodijos motyvai',
+                 ('Iš trijų natų „do–re–mi“ sudaro motyvą, paskui jį pakartoja aukščiau „re–mi–fa“.',
+                  'Dviejose keturių natų melodijose pažymi pasikartojantį trijų natų fragmentą.',
+                  'Iš trijų trumpų motyvų parenka tą, kuris baigiasi aukščiau nei prasideda.'))],
+            6: [('Muzikos formos',
+                 ('Išklausęs A–B–A sandaros tris atkarpas pažymi, kuri dalis sugrįžta.',
+                  'Sukeičia vietomis korteles A, B, A ir A, A, B, kad atskirtų ternarinę ir kitą sandarą.',
+                  'Išgirdęs skirtingas kūrinio dalis nuspalvina schemą A–B–A, kai vidurinė dalis '
+                  'kontrastinga.')),
+                ('Instrumentų tembrai',
+                 ('Klausydamas to paties garso, atlikto fleita ir klarnetu, atskiria du tembrus.',
+                  'Prie trijų garso įrašų priskiria „styginis“, „pučiamasis“ arba „mušamasis“.',
+                  'Nustato, kuris instrumentas pasikeitė pakartotame trijų garsų rinkinyje.'))],
+            7: [('Muzikos stiliai ir epochos',
+                 ('Palygina baroko ir romantizmo laikotarpio muzikos ištraukas pagal instrumentų sudėtį bei '
+                  'dinamiką.',
+                  'Trijų kūrinių korteles su kompozitorių vardais susieja su epochos laiko juosta.',
+                  'Pagal pateiktą kūrinio aprašą nurodo du požymius, leidžiančius jį priskirti barokui.')),
+                ('Daugiabalsiškumas',
+                 ('Dviejų balsų melodijos schemoje skirtingomis spalvomis pažymi, kada balsai skamba kartu.',
+                  'Paklauso kanono pradžios ir nustato, po kiek dūžių įstoja antrasis balsas.',
+                  'Palygina unisoną ir dvibalsį dainavimą, nurodo girdimą skirtumą.'))],
+            8: [('Muzikos technologijos',
+                 ('Virtualioje laiko juostoje sudėlioja 4 taktų ritmą, naudodamas būgno ir plojimo takelius.',
+                  'Iš dviejų įrašų atpažįsta, kuriame naudotas aidas (reverb).',
+                  'Pakeičia įrašo tempą nuo 80 iki 100 BPM ir palygina trukmę bei pojūtį.')),
+                ('Populiariosios muzikos žanrai',
+                 ('Išgirdęs tris trumpas ištraukas susieja repo, roko ir elektroninės muzikos požymius su '
+                  'pavyzdžiais.',
+                  'Palygina akustinį ir elektroninį būgno skambesį, nurodo girdimus požymius.',
+                  'Pagal ritmo, instrumentų ir vokalo korteles sukuria dviejų žanrų palyginimo lentelę.'))],
+            9: [('Muzikos istorija',
+                 ('Laiko juostoje sudėlioja Renesansą, baroką, klasicizmą ir romantizmą chronologine seka.',
+                  'Pagal orkestro sudėtį ir pateiktą kūrinio aprašą susieja ištrauką su istoriniu '
+                  'laikotarpiu.',
+                  'Iš trijų kompozitorių kortelių atrenka vieną, kurio veiklos laikotarpis neatitinka '
+                  'nurodytos epochos.')),
+                ('Kūrinio struktūra',
+                 ('Klausydamas dainos pažymi įžangą, posmą, priedainį ir pabaigą laiko juostoje.',
+                  'Dviejose struktūrose A–B–A ir A–B–C nurodo pasikartojančias dalis.',
+                  'Iš pateikto 90 sekundžių įrašo laiko žymų nustato, kiek truko priedainis.'))],
+            10: [('Interpretacijų palyginimas',
+                  ('Išklauso tą pačią melodiją 72 BPM ir 104 BPM, palygina nuotaiką ir tempą.',
+                   'Iš dviejų atlikimų nustato, kurioje frazėje atlikėjas pasirinko crescendo.',
+                   'Parengia 3 kriterijų – tempo, dinamikos, artikuliacijos – palyginimo lentelę.')),
+                 ('Šiuolaikinė muzika',
+                  ('Pagal trumpą minimalistinį motyvą sudėlioja keturias variacijas, kiekvieną kartą '
+                   'pakeisdamas vieną garsą.',
+                   'Atpažįsta netradicinio garso šaltinį tarp įrašų su popieriumi, stikline ir styginiu '
+                   'instrumentu.',
+                   'Palygina akustinį ir elektroninį garso sluoksnius viename kūrinyje.'))],
+            11: [('Muzikos kalbos analizė',
+                  ('Partitūros fragmente pažymi moduliacijos užuominas ir harmoninį posūkį.',
+                   'Pagal dviejų temų ritminius kontūrus nustato, kuri iš jų transformuota.',
+                   'Palygina dviejų frazių kadencijų pojūtį – užbaigtumą ir neužbaigtumą.')),
+                 ('Epochų kūriniai',
+                  ('Palygina baroko ir klasicizmo kūrinių frazavimo ypatybes pagal dvi ištraukas.',
+                   'Laiko juostoje susieja kompozitoriaus veiklos metus su istoriniu muzikos laikotarpiu.',
+                   'Išgirdęs kūrinį išskiria du požymius, pagrindžiančius siūlomą epochos priskyrimą.'))],
+            12: [('Muzikos interpretacija',
+                  ('Palygina tris to paties kūrinio atlikimus pagal tempo rubato, dinamiką ir frazavimą.',
+                   'Iš pateiktos partitūros parengia dvi skirtingas interpretacijas ir pagrindžia '
+                   'pasirinkimą.',
+                   'Pagal garso įrašo laiko žymas pažymi dvi vietas, kuriose keičiasi atlikimo '
+                   'intensyvumas.')),
+                 ('Autorinis projektas',
+                  ('Sukuria 16 taktų kompozicijos planą su A ir B dalimis bei numatyta kulminacija.',
+                   'Pateikia trijų instrumentų aranžuotės schemą, nurodo, kuris atlieka melodiją ir '
+                   'akompanimentą.',
+                   'Pagal kontrolinį sąrašą įvertina, ar kūrinio įžanga, plėtotė ir pabaiga aiškiai '
+                   'atskiriamos.'))]}}
+
+EARLY_CURATED = {('2–3 m.', 'Aš ir bendruomenė'): ('Mano emocijų veidukai',
+                                   ('Prie linksmo veiduko prideda besišypsantį meškiuką.',
+                                    'Iš dviejų veidukų parenka liūdną pagal trumpą situaciją „dingo '
+                                    'kamuoliukas“.',
+                                    'Rodo, kurį veiduką atitinka džiaugsmingai šokinėjantis kiškutis.')),
+ ('2–3 m.', 'Aš kalbų pasaulyje'): ('Kas skleidžia garsą?',
+                                    ('Išgirdęs „mū“ paliečia karvės, o ne katės paveikslėlį.',
+                                     'Sujungia šuns „au“ garsą su šuniuko iliustracija.',
+                                     'Iš dviejų gyvūnų parenka tą, kurį įvardija suaugęs.')),
+ ('2–3 m.', 'Kuriu ir išreiškiu'): ('Spalvoti antspaudukai',
+                                    ('Apskritu antspaudu ant balto lapo padaro tris spalvotus taškus.',
+                                     'Iš dviejų formų pasirenka tokią pat kaip parodytas antspaudas.',
+                                     'Geltonus ir raudonus taškus sudėlioja pakaitomis pagal pavyzdį.')),
+ ('2–3 m.', 'Mūsų sveikata ir gerovė'): ('Nusiplauk rankytes',
+                                         ('Vaikas ant piešto delno pirštuku nuvalo tris matomas dėmeles.',
+                                          'Iš dviejų paveikslėlių parenka muilą, o ne šuką, rankoms plauti.',
+                                          'Vandens lašelius nutempia ant rankų, paskui ant rankšluosčio.')),
+ ('2–3 m.', 'Tyrinėju ir pažįstu aplinką'): ('Didelis ar mažas?',
+                                             ('Iš dviejų obuolių paliečia didesnį.',
+                                              'Didelį kamuolį nutempia į didelę dėžę, mažą – į mažą.',
+                                              'Iš trijų skirtingų gyvūnų paveikslėlių parenka mažiausią.')),
+ ('3–4 m.', 'Aš ir bendruomenė'): ('Padėk draugui',
+                                   ('Paveikslėlyje vaikui nukritus žaislui parenka pagalbos veiksmą.',
+                                    'Iš trijų kortelių atskiria „paprašau“, „atimu“ ir „pasiūlau '
+                                    'pasikeisti“.',
+                                    'Sujungia liūdną personažą su paguodos veiksmu.')),
+ ('3–4 m.', 'Aš kalbų pasaulyje'): ('Mažųjų pasakojimų paveikslėliai',
+                                    ('Iš trijų paveikslėlių sudėlioja „berniukas rado–pakėlė–parnešė '
+                                     'kamuolį“.',
+                                     'Pagal sakinį „katė miega ant kėdės“ pasirenka tinkamą vaizdą.',
+                                     'Iš keturių paveikslėlių parenka du, kuriuose vaikai atlieka tą patį '
+                                     'veiksmą.')),
+ ('3–4 m.', 'Kuriu ir išreiškiu'): ('Sukurk raštą',
+                                    ('Iš raudono apskritimo ir mėlyno trikampio tęsia seką ABAB.',
+                                     'Iš trijų antspaudų parenka tinkamą trūkstamą formą.',
+                                     'Sukuria savo keturių elementų raštą ir parodo, kuri dalis kartojasi.')),
+ ('3–4 m.', 'Mūsų sveikata ir gerovė'): ('Kada plauname rankas?',
+                                         ('Iš trijų situacijų parenka „po tualeto“ ir „prieš valgį“.',
+                                          'Sudėlioja paveikslėlius „sušlapinti–muiluoti–nuplauti“.',
+                                          'Randa rankų plovimo sekos paveikslėlį, kuriame pamirštas '
+                                          'muilas.')),
+ ('3–4 m.', 'Tyrinėju ir pažįstu aplinką'): ('Kas plaukia, kas skęsta?',
+                                             ('Prie medinio pagaliuko parenka spėjimą „plauks“.',
+                                              'Po tikro bandymo paveikslėlius „akmuo“ ir „kamštis“ padeda į '
+                                              'tinkamas grupes.',
+                                              'Iš trijų daiktų parenka, kurį dar norėtų patikrinti vandens '
+                                              'inde.')),
+ ('4–5 m.', 'Aš ir bendruomenė'): ('Susitarkime žaisdami',
+                                   ('Dviem vaikams norint vieno žaislo parenka eilės laukimo sprendimą.',
+                                    'Iš situacijų atrenka, kada prieš apkabinant draugą reikia paklausti.',
+                                    'Sudėlioja trijų veiksmų konfliktų sprendimo seką: '
+                                    'sustok–pasakyk–susitark.')),
+ ('4–5 m.', 'Aš kalbų pasaulyje'): ('Kas nutiko pirmiau?',
+                                    ('Keturių paveikslėlių istorijoje apie lietų sudėlioja įvykius '
+                                     'chronologiškai.',
+                                     'Pagal iliustraciją pasako, kas galėjo nutikti prieš pavaizduotą '
+                                     'akimirką.',
+                                     'Iš dviejų sakinių parenka tiksliau apibūdinantį veikėjo poelgį.')),
+ ('4–5 m.', 'Kuriu ir išreiškiu'): ('Kūrybinės formų istorijos',
+                                    ('Iš apskritimo, kvadrato ir trikampio sudėlioja namo siluetą.',
+                                     'Iš keturių spalvų sukuria pasikartojantį ornamentą AABB.',
+                                     'Pakeitęs vieną figūrą paaiškina, kuo pasikeitė sukurtas paveikslas.')),
+ ('4–5 m.', 'Mūsų sveikata ir gerovė'): ('Sveikų įpročių detektyvai',
+                                         ('Iš šešių situacijų suskirsto naudingus ir žalingus higienos '
+                                          'įpročius.',
+                                          'Sudaro keturių žingsnių rankų plovimo veiksmų planą.',
+                                          'Paveikslėlyje randa tris klaidas: nešvarios rankos prie maisto, '
+                                          'nenaudotas muilas, nešluostytos rankos.')),
+ ('4–5 m.', 'Tyrinėju ir pažįstu aplinką'): ('Mažųjų tyrėjų laboratorija',
+                                             ('Iš trijų medžiagų spėja, kuri sugeria vandenį, tada palygina '
+                                              'su bandymo rezultatu.',
+                                              'Sudaręs trijų bandymų lentelę pažymi „plaukė“ arba „skendo“.',
+                                              'Iš dviejų eksperimentų nuotraukų nurodo, kuris kintamasis '
+                                              'pasikeitė.'))}
+
+PRE_CURATED = {'Gamtamokslinis ugdymas': ('Mažųjų tyrėjų klausimai',
+                            ('Pagal sėklos augimo keturias iliustracijas sudėlioja teisingą seką.',
+                             'Spėja, kuris iš trijų daiktų plauks, ir pažymi bandymo rezultatą.',
+                             'Palygina du augalus – laistytą ir nelaistytą – ir nurodo pastebėtą skirtumą.')),
+ 'Kalbinis ugdymas': ('Žodžių ir garsų laboratorija',
+                      ('Iš žodžių „sala“, „sūris“, „lapė“ atrenka du su pirmuoju S garsu.',
+                       'Pagal keturis paveikslėlius sudėlioja trijų sakinių pasakojimą.',
+                       'Žodyje „lapė“ suskaičiuoja garsus ir pažymi juos langeliuose.')),
+ 'Matematinis ugdymas': ('Skaičių takelis',
+                         ('Skaičių tiesėje nuo 0 iki 10 užpildo trūkstamus 4 ir 7.',
+                          'Iš 8 sagų sudaro dvi grupes po 4 ir paaiškina lygybę.',
+                          'Iš trijų figūrų atpažįsta kvadratą ir nurodo jo keturias kraštines.')),
+ 'Meninis ugdymas': ('Spalvų ir ritmo dirbtuvės',
+                     ('Iš dviejų spalvų sukuria pakartojamą ornamentą ABAB.',
+                      'Pagal ritmą „ploju–tupiu–ploju“ sudėlioja veiksmų simbolius.',
+                      'Iš trijų muzikos ištraukų pasirenka tą, kuri labiausiai tinka lėtam judesiui, ir '
+                      'parodo kodėl.')),
+ 'Sveikatos ir fizinis ugdymas': ('Saugūs judesiai',
+                                  ('Iš trijų situacijų parenka saugų perėjimą per gatvę per perėją.',
+                                   'Pagal keturių judesių korteles sudėlioja mankštos seką.',
+                                   'Iš dviejų paveikslėlių parenka taisyklingą rankų plovimo veiksmą prieš '
+                                   'valgį.')),
+ 'Visuomeninis ugdymas': ('Mūsų bendruomenės žemėlapis',
+                          ('Sujungia ugniagesio, gydytojo ir bibliotekininko paveikslėlius su darbo '
+                           'vietomis.',
+                           'Paveikslėlių sekoje sudėlioja dienos veiklas „rytas–diena–vakaras“.',
+                           'Iš trijų situacijų parenka, kada būtina kreiptis į suaugusįjį pagalbos.'))}
+
+OTHER_CURATED = {'Anglų kalba': {'1-4': [('My classroom',
+                          ('Išgirdęs „pencil“ parenka pieštuką iš trijų daiktų.',
+                           'Prie paveikslėlių „book“, „chair“, „bag“ priskiria tinkamus žodžius.',
+                           'Iš trijų trumpų sakinių pasirenka „This is my bag“ prie kuprinės vaizdo.')),
+                         ('Daily routines',
+                          ('Pagal „I get up“, „I eat breakfast“, „I go to school“ sudėlioja dienos seką.',
+                           'Iš trijų laikrodžių parenka, kuris rodo „seven o’clock“.',
+                           'Prie paveikslėlio apie miegą priskiria „go to bed“.'))],
+                 '5-8': [('Past simple detective',
+                          ('Iš sakinio „Yesterday she go to school“ pataiso „go“ į „went“.',
+                           'Pagal keturių paveikslėlių istoriją sudaro tris sakinius būtuoju laiku.',
+                           'Iš trijų klausimų parenka taisyklingą „Did you see the film?“.')),
+                         ('Travel dialogues',
+                          ('Pagal stoties schemą užpildo dialogą „Where is platform two?“.',
+                           'Iš trijų frazių parenka mandagų bilieto prašymą.',
+                           'Pagal tvarkaraštį atsako, kuris traukinys išvyksta 14:35.'))],
+                 '9-12': [('Argumentative writing',
+                           ('Teiginiui apie nuotolinį mokymąsi parenka du anglų kalba suformuluotus '
+                            'argumentus.',
+                            'Iš keturių jungiamųjų frazių parenka „however“ kontrargumentui.',
+                            'Pataiso pastraipą, kurioje išvada nesusijusi su pradiniu teiginiu.')),
+                          ('Media literacy in English',
+                           ('Palygina dvi antraštes ir atpažįsta sensacingą formuluotę.',
+                            'Iš pateikto straipsnio atskiria faktą nuo autoriaus nuomonės.',
+                            'Pagal šaltinio aprašą įvertina publikavimo datą ir patikimumą.'))]},
+ 'Biologija': {'7-8': [('Ląstelės sandara',
+                        ('Prie augalinės ląstelės schemos priskiria branduolį, sienelę ir vakuolę.',
+                         'Iš dviejų ląstelių paveikslėlių nustato, kuri turi chloroplastų.',
+                         'Randa klaidą schemoje, kur gyvūninei ląstelei priskirta ląstelės sienelė.')),
+                       ('Mitybos grandinės',
+                        ('Iš žolės, žiogo, varlės ir gandro sudėlioja mitybos grandinę.',
+                         'Pašalinus varlę iš schemos numato, kurių organizmų galėtų padaugėti.',
+                         'Atskiria gamintoją nuo vartotojo pagal pateiktus organizmus.'))],
+               '9-12': [('Genetikos uždaviniai',
+                         ('Pagal Aa × Aa kryžminimą sudaro Punnetto kvadratą ir nustato genotipų santykį.',
+                          'Iš trijų teiginių atskiria genotipą nuo fenotipo.',
+                          'Pagal pateiktą šeimos požymių schemą nusprendžia, kokių išvadų daryti negalima.')),
+                        ('Ekosistemos duomenys',
+                         ('Pagal dviejų rūšių gausos grafiką nustato pokyčio tendenciją.',
+                          'Iš pateikto mitybos tinklo išskiria tris trofinius lygius.',
+                          'Palygina dvi buveinių apsaugos priemones pagal pateiktus rezultatus.'))]},
+ 'Chemija': {'7-8': [('Atomų ir molekulių modeliai',
+                      ('Iš spalvotų rutuliukų sudeda H₂O modelį: du vandenilio ir vieną deguonies atomą.',
+                       'Iš trijų modelių parenka CO₂ molekulę.',
+                       'Randa klaidą schemoje, kur vandens molekulėje pavaizduoti trys vandenilio atomai.')),
+                     ('Medžiagų mišiniai',
+                      ('Pagal smėlio, druskos ir vandens mišinį sudėlioja atskyrimo etapus.',
+                       'Iš trijų būdų parenka filtravimą netirpioms dalelėms.',
+                       'Atskiria gryną medžiagą nuo mišinio pagal pavyzdžius.'))],
+             '9-12': [('Cheminių reakcijų lygtys',
+                       ('Subalansuoja H₂ + O₂ → H₂O iki 2H₂ + O₂ → 2H₂O.',
+                        'Pagal lygtį suskaičiuoja atomus kairėje ir dešinėje.',
+                        'Randa klaidą reakcijoje, kur koeficientas pakeistas indeksu.')),
+                      ('Tirpalo koncentracija',
+                       ('Apskaičiuoja masės dalį, kai 10 g druskos ištirpinta 90 g vandens.',
+                        'Palygina du 5 % ir 10 % tirpalus, nustato koncentruotesnį.',
+                        'Pagal norimą koncentraciją apskaičiuoja, kiek vandens pridėti prie tirpalo.'))]},
+ 'Dailė': {'1-4': [('Spalvų maišymo laboratorija',
+                    ('Iš raudonos ir geltonos spalvos sukuria oranžinę ir parenka ją iš trijų atspalvių.',
+                     'Pagal dviejų dažų dėmelių pavyzdį atspėja, kokia spalva susidarys sumaišius.',
+                     'Iš paveikslėlio suranda dvi vietas, kuriose panaudota ta pati šilta spalva.')),
+                   ('Formų miestas',
+                    ('Iš trijų trikampių ir dviejų stačiakampių sudėlioja namų eilę.',
+                     'Paveikslėlyje randa keturias geometrines formas ir jas pažymi.',
+                     'Sukuria naują namą pakeisdamas vieną stogo formą ir palygina siluetus.'))],
+           '5-8': [('Perspektyvos paslaptys',
+                    ('Dviejų kelių piešiniuose pažymi, kur susikerta tolstančios linijos.',
+                     'Pataiso miesto gatvės eskizą, kuriame langai tolumoje nupiešti didesni.',
+                     'Pagal horizonto liniją nupiešia trijų objektų išdėstymą iš arčiau į toliau.')),
+                   ('Kompozicijos pusiausvyra',
+                    ('Iš keturių formų sukuria asimetrinę, bet subalansuotą kompoziciją.',
+                     'Palygina du plakatus ir nurodo, kur akį pirmiausia traukia kontrastas.',
+                     'Vieną elementą perkėlęs į kitą pusę paaiškina, kaip keičiasi vaizdo pusiausvyra.'))],
+           '9-12': [('Vizualinės žinutės analizė',
+                     ('Palygina du socialinius plakatus ir nustato, kuriame vaizdas geriau perteikia žinutę.',
+                      'Iš trijų spalvų derinių parenka tinkamiausią skubiam perspėjimui.',
+                      'Sukuria plakato eskizą, kuriame vizualinė hierarchija matoma be papildomo teksto.')),
+                    ('Meninių interpretacijų palyginimas',
+                     ('Dviejų paveikslų reprodukcijose pažymi kompozicijos ir šviesos skirtumus.',
+                      'Pagal pateiktą kontekstą iškelia dvi galimas kūrinio reikšmes.',
+                      'Palygina, kaip pasikeičia prasmė pakeitus vieną simbolį savo kūrinyje.'))]},
+ 'Ekonomika ir verslumas': {'9-12': [('Asmeninio biudžeto planas',
+                                      ('Iš 300 € mėnesio pajamų paskirsto 180 € būtinosioms išlaidoms ir '
+                                       'apskaičiuoja likutį.',
+                                       'Pagal trijų pirkinių kainas sudaro taupymo planą.',
+                                       'Iš pateikto biudžeto suranda išlaidą, kuri viršija numatytą ribą.')),
+                                     ('Verslo kainodara',
+                                      ('Gaminio savikaina 8 €, pardavimo kaina 12 €: apskaičiuoja 4 € '
+                                       'bendrąjį skirtumą.',
+                                       'Pagal dviejų produktų pardavimų lentelę palygina bendrąjį pelną '
+                                       'prieš kitas sąnaudas.',
+                                       'Iš trijų kainodaros sprendimų parenka, kuris padengtų nurodytas '
+                                       'sąnaudas.'))]},
+ 'Etika': {'1-4': [('Draugystės pasirinkimai',
+                    ('Kai draugas pameta pieštuką, iš trijų reakcijų pasirenka pagalbos veiksmą.',
+                     'Paveikslėlyje atpažįsta, kada reikia atsiklausti prieš paimant žaislą.',
+                     'Iš dviejų dialogų parenka mandagų atsiprašymą.')),
+                   ('Teisinga ar neteisinga?',
+                    ('Pagal situaciją, kur vienas vaikas gauna visas priemones, pasiūlo teisingesnį '
+                     'paskirstymą.',
+                     'Iš trijų veiksmų atskiria pažado laikymąsi nuo sulaužymo.',
+                     'Sudėlioja konfliktą sprendžiančių veiksmų seką.'))],
+           '5-8': [('Asmeninės ribos',
+                    ('Iš situacijų „apkabina be leidimo“ ir „pirmiausia paklausia“ atskiria pagarbų elgesį.',
+                     'Pagal susirašinėjimo pavyzdį nusprendžia, kaip mandagiai atsisakyti.',
+                     'Iš trijų patarimų parenka tinkamiausią, kai draugas spaudžia pasidalyti '
+                     'slaptažodžiu.')),
+                   ('Moralinės dilemos',
+                    ('Pagal rastos piniginės istoriją sudėlioja tris galimus veiksmus ir pasekmes.',
+                     'Palygina, kuo skiriasi sąžiningumas ir lojalumas, kai draugas nusirašinėja.',
+                     'Iš situacijos atskiria faktą nuo asmeninio vertinimo.'))],
+           '9-12': [('Etinių argumentų vertinimas',
+                     ('Palygina du argumentus apie asmens duomenų viešinimą ir nustato, kuri teisė svarbi.',
+                      'Pagal dilemą apie dirbtinį intelektą sudaro naudos ir žalos lentelę.',
+                      'Atpažįsta klaidingą argumentą, kuris remiasi vien daugumos nuomone.')),
+                    ('Atsakomybė ir pasirinkimai',
+                     ('Iš trijų sprendimo variantų parenka tą, kuris gerbia kitų autonomiją.',
+                      'Pagal pateiktą situaciją atskiria teisinę ir moralinę atsakomybę.',
+                      'Sukuria sprendimo kriterijus situacijai, kur susikerta privatumas ir saugumas.'))]},
+ 'Filosofija': {'11-12': [('Argumento struktūra',
+                           ('Iš pateiktų sakinių atskiria prielaidą ir išvadą.',
+                            'Randa loginę klaidą teiginyje „visi taip mano, vadinasi, tiesa“.',
+                            'Sukuria kontrargumentą teiginiui apie laisvę ir atsakomybę.')),
+                          ('Minties eksperimentas',
+                           ('Pagal hipotetinę dilemą išskiria dvi konkuruojančias vertybes.',
+                            'Palygina dvi sprendimo taisykles pagal jų pasekmes.',
+                            'Iš trijų argumentų pasirenka nuosekliausią, aiškiai nurodydamas prielaidas.'))]},
+ 'Fizika': {'7-8': [('Jėgos ir judėjimas',
+                     ('Pagal dvi priešingas 5 N ir 3 N jėgas nustato atstojamąją 2 N.',
+                      'Iš greičio ir laiko grafiko apskaičiuoja nueitą kelią.',
+                      'Palygina judėjimą pastoviu ir kintamu greičiu pagal dvi schemas.')),
+                    ('Elektros grandinė',
+                     ('Iš baterijos, jungiklio ir lemputės sudėlioja uždarą grandinę.',
+                      'Randa schemą, kurioje lemputė nedegs dėl atviro jungiklio.',
+                      'Palygina nuoseklų ir lygiagretų dviejų lempučių jungimą.'))],
+            '9-12': [('Judėjimo grafikai',
+                      ('Pagal v(t) grafiką nustato pagreitį per pirmas 5 sekundes.',
+                       'Palygina du kūnus, kurių greičiai 4 m/s ir 6 m/s, po 10 s.',
+                       'Randa klaidą sprendime, kuriame supainioti kelio ir greičio vienetai.')),
+                     ('Energijos tvermė',
+                      ('Nuo 2 m aukščio krintančio kūno energijos diagramoje pažymi virsmus.',
+                       'Pagal pateiktus duomenis apskaičiuoja potencinę energiją mgh.',
+                       'Palygina energijos nuostolius dviejose schemose su trintimi ir be jos.'))]},
+ 'Fizinis ugdymas': {'1-4': [('Judėjimo kryptys',
+                              ('Pagal rodykles atlieka seką „du žingsniai pirmyn–posūkis–vienas atgal“.',
+                               'Iš trijų kliūčių trasų parenka tą, kurioje reikia šokti per žemą liniją.',
+                               'Sudėlioja keturių judesių apšilimo korteles tinkama tvarka.')),
+                             ('Pusiausvyros stotelės',
+                              ('Iš trijų paveikslėlių atpažįsta stovėjimą ant vienos kojos.',
+                               'Palygina, kur lengviau išlaikyti pusiausvyrą: rankos ištiestos ar prie šonų.',
+                               'Sukuria saugią trijų pusiausvyros veiksmų seką ant grindų.'))],
+                     '5-8': [('Judesių technikos analizė',
+                              ('Pagal šuolio į tolį kadrus pažymi atsispyrimo ir nusileidimo momentus.',
+                               'Iš trijų bėgimo laikysenų pasirenka taisyklingiausią.',
+                               'Sulygina du apšilimo planus ir randa, kuriame praleistas sąnarių '
+                               'paruošimas.')),
+                             ('Komandinių žaidimų taktika',
+                              ('Pagal 3 prieš 2 žaidėjų schemą pasirenka laisvą perdavimo kryptį.',
+                               'Paveikslėlyje pažymi du komandos draugus, kuriuos dengia varžovai.',
+                               'Palygina dvi gynybos schemas ir nustato neuždengtą zoną.'))],
+                     '9-12': [('Krūvio planavimas',
+                               ('Pagal pulsą prieš krūvį ir po jo sudaro atsistatymo grafiką.',
+                                'Palygina dvi treniruočių savaites ir suranda per mažai poilsio turinčią.',
+                                'Pagal pateiktus tikslus sudėlioja apšilimo, pagrindinės dalies ir atvėsimo '
+                                'planą.')),
+                              ('Sporto taktikos vertinimas',
+                               ('Pagal rungtynių situacijos schemą parenka saugų perdavimo sprendimą.',
+                                'Iš keturių epizodų nustato, kuriuose pažeista žaidimo taisyklė.',
+                                'Sukuria trijų veiksmų komandos susitarimą prieš rungtynes.'))]},
+ 'Gamtos mokslai': {'1-4': [('Augalų augimo sąlygos',
+                             ('Iš trijų vazonų paveikslėlių parenka augalą, kuriam trūksta šviesos.',
+                              'Sudaręs bandymo seką atskiria laistomą ir nelaistomą sėklą.',
+                              'Pagal savaitės nuotraukas surikiuoja sėklos dygimo etapus.')),
+                            ('Medžiagų tyrinėjimas',
+                             ('Iš trijų daiktų parenka tą, kuris traukia magnetą.',
+                              'Pagal vandens bandymą suskirsto akmenį, kamštį ir šaukštą į plaukiančius ir '
+                              'skęstančius.',
+                              'Iš dviejų medžiagų atpažįsta skaidrią ir neskaidrią.'))],
+                    '5-8': [('Medžiagų mišinių atskyrimas',
+                             ('Pagal smėlio ir vandens mišinį parenka filtravimo būdą.',
+                              'Iš trijų metodų parenka tinkamą druskai atskirti nuo vandens.',
+                              'Sudėlioja filtravimo bandymo veiksmus teisinga seka.')),
+                            ('Energijos virsmai',
+                             ('Pagal žibintuvėlio schemą susieja cheminę, elektrinę ir šviesos energiją.',
+                              'Iš trijų prietaisų parenka, kuris elektrą paverčia šiluma.',
+                              'Randa klaidą schemoje, kur baterija pavaizduota kaip šviesos šaltinis.'))],
+                    '9-12': [('Tyrimo duomenų patikimumas',
+                              ('Pagal trijų matavimų lentelę apskaičiuoja vidurkį ir pastebi išskirtį.',
+                               'Palygina bandymą su kontroliniu mėginiu ir be jo.',
+                               'Iš grafiko atskiria koreliaciją nuo neįrodyto priežastingumo.')),
+                             ('Ekosistemų sąveikos',
+                              ('Iš mitybos tinklo pašalina vieną rūšį ir numato dvi pasekmes.',
+                               'Pagal rūšių gausos diagramą nustato pokytį per penkerius metus.',
+                               'Palygina du buveinių atkūrimo sprendimus pagal pateiktus rodiklius.'))]},
+ 'Gyvenimo įgūdžiai': {'5-8': [('Konflikto sprendimo dialogas',
+                                ('Iš trijų reakcijų parenka tinkamą, kai draugas paėmė daiktą neatsiklausęs.',
+                                 'Sudėlioja „įvardiju jausmą–prašau–susitariame“ pokalbio seką.',
+                                 'Pataiso kaltinantį sakinį „Tu visada...“ į „Aš jaučiuosi..., kai...“.')),
+                               ('Pagalbos prašymo situacijos',
+                                ('Pagal patyčių situaciją parenka patikimą suaugusįjį, į kurį kreiptis.',
+                                 'Iš trijų žinučių atpažįsta aiškų pagalbos prašymą.',
+                                 'Sudaro veiksmų planą, jei grupėje dalijamasi nemalonia nuotrauka.'))],
+                       '9-12': [('Sprendimų pasekmės',
+                                 ('Pagal situaciją apie spaudimą dalyvauti rizikingoje veikloje įvardija dvi '
+                                  'alternatyvas.',
+                                  'Iš sprendimų medžio pasirenka saugiausią šaką.',
+                                  'Palygina trumpalaikes ir ilgalaikes trijų pasirinkimų pasekmes.')),
+                                ('Asmeninių ribų komunikacija',
+                                 ('Pagal susirašinėjimą parengia aiškų atsisakymą neįžeisdamas kito.',
+                                  'Iš trijų situacijų nustato, kada reikalingas aiškus sutikimas.',
+                                  'Palygina pagarbią ir manipuliatyvią prašymo formuluotę.'))]},
+ 'Informatika': {'5-8': [('Algoritmų klaidų paieška',
+                          ('Iš pateikto ciklo pašalina nereikalingą ketvirtą žingsnį, kad robotas pasiektų '
+                           'tikslą.',
+                           'Pagal pseudokodą nustato, kiek kartų kartojamas veiksmas, kai n = 5.',
+                           'Iš dviejų sąlygų parenka tą, kuri teisingai tikrina, ar skaičius lyginis.')),
+                         ('Duomenų vizualizavimas',
+                          ('Iš 10 mokinių apklausos sudaro stulpelinę diagramą.',
+                           'Pagal dvi diagramas nustato, kurioje klaidina pakeista ašies pradžia.',
+                           'Palygina lentelės ir diagramos galimybes perteikti tuos pačius duomenis.'))],
+                 '9-12': [('Programos testavimo atvejai',
+                           ('Funkcijai, kuri priima amžių nuo 0 iki 120, sudaro tris ribinių reikšmių '
+                            'testus.',
+                            'Iš pseudokodo randa klaidą, dėl kurios ciklas nesibaigia.',
+                            'Palygina dviejų algoritmų veiksmų skaičių, kai duomenų kiekis padvigubėja.')),
+                          ('Duomenų sauga ir privatumas',
+                           ('Pagal išgalvotą duomenų bazę nustato, kuriuos laukus reikia anonimizuoti.',
+                            'Iš trijų slaptažodžių parenka atspariausią ir paaiškina požymius.',
+                            'Pagal prieigos teisių lentelę randa vartotoją su pertekliniais leidimais.'))]},
+ 'Informatika (integruota)': {'1-4': [('Roboto kelio algoritmas',
+                                       ('Pagal rodykles „pirmyn–pirmyn–dešinėn“ nuveda robotą iki medžio.',
+                                        'Iš keturių rodyklių pašalina tą, dėl kurios robotas atsitrenkia į '
+                                        'sieną.',
+                                        'Sukuria trijų žingsnių kelią nuo namo iki mokyklos.')),
+                                      ('Skaitmeniniai paveikslėliai',
+                                       ('Iš 5×5 langelių tinklelio nuspalvina pateiktą pikselių širdelę.',
+                                        'Pakeičia vieno langelio spalvą ir parodo, kuo pasikeitė piešinys.',
+                                        'Pagal kodą „R–R–M–M“ nuspalvina keturis langelius dviem '
+                                        'spalvomis.'))]},
+ 'Istorija': {'5-8': [('Istorijos laiko juosta',
+                       ('Į laiko juostą įkelia 1009 m. ir 1253 m. datas tinkama seka.',
+                        'Iš trijų šaltinių atskiria rašytinį, vaizdinį ir daiktinį.',
+                        'Pagal šimtmečio taisyklę nustato, kuriam amžiui priklauso 1387 m.')),
+                      ('Viduramžių miestai',
+                       ('Pagal miesto planą pažymi turgaus aikštę, sieną ir vartus.',
+                        'Iš trijų profesijų kortelių parenka viduramžių amatininką.',
+                        'Palygina pilies ir miesto funkcijas pagal du aprašus.'))],
+              '9-12': [('Istorinių šaltinių kritika',
+                        ('Palygina du to paties įvykio liudijimus ir pažymi jų skirtumus.',
+                         'Pagal šaltinio antraštę, datą ir autorių įvertina galimą šališkumą.',
+                         'Atskiria pirminį šaltinį nuo vėliau parašyto istoriko komentaro.')),
+                       ('XX amžiaus įvykių priežastys',
+                        ('Iš keturių įvykių kortelių sudaro priežasties–pasekmės schemą.',
+                         'Laiko juostoje surikiuoja tris pateiktus XX a. įvykius.',
+                         'Palygina dvi interpretacijas, nurodydamas jas pagrindžiančius faktus.'))]},
+ 'Pilietiškumo pagrindai': {'9-12': [('Demokratinio sprendimo kelias',
+                                      ('Pagal mokyklos tarybos situaciją sudėlioja pasiūlymo, diskusijos ir '
+                                       'balsavimo etapus.',
+                                       'Iš trijų teiginių atskiria piliečio teisę nuo pareigos.',
+                                       'Pagal balsavimo rezultatus apskaičiuoja daugumos sprendimą.')),
+                                     ('Informacijos patikimumas',
+                                      ('Palygina dvi naujienas apie tą patį įvykį ir pažymi, kur nurodytas '
+                                       'šaltinis.',
+                                       'Iš pateiktų teiginių atskiria patikrinamą faktą nuo nuomonės.',
+                                       'Sudaro trijų klausimų kontrolinį sąrašą prieš dalijantis žinute.'))]},
+ 'Psichologija': {'11-12': [('Atminties eksperimentas',
+                             ('Pagal 10 žodžių sąrašą palygina iš karto ir po pertraukos prisimintus '
+                              'žodžius.',
+                              'Iš dviejų bandymų schemų atskiria kontrolinį ir eksperimentinį veiksnį.',
+                              'Palygina duomenis, bet nedaro diagnozės apie dalyvį.')),
+                            ('Socialinės įtakos situacijos',
+                             ('Pagal grupės spaudimo situaciją atpažįsta konformizmo pavyzdį.',
+                              'Palygina du sprendimus, kai žmogus renkasi vienas ir grupėje.',
+                              'Iš trijų paaiškinimų atrenka tą, kuris remiasi pateiktu stebėjimu, o ne '
+                              'stereotipu.'))]},
+ 'Technologijos': {'1-4': [('Medžiagų savybės',
+                            ('Iš popieriaus, audinio ir medžio pavyzdžių atrenka lankstų ir standų daiktą.',
+                             'Pagal tris paveikslėlius nustato, kuri medžiaga labiausiai tiktų skėčiui.',
+                             'Iš keturių žingsnių sudėlioja saugią popierinės dėžutės gamybos seką.')),
+                           ('Konstravimo iššūkis',
+                            ('Iš šešių kaladėlių pastato tiltą, po kuriuo tilptų žaislinė mašina.',
+                             'Palygina dvi konstrukcijas ir parenka stabilesnę pagal atramų vietą.',
+                             'Iš trijų medžiagų pasirenka tinkamiausią lengvam vėjo malūnėliui.'))],
+                   '5-8': [('Gaminio projektavimas',
+                            ('Pagal tris reikalavimus sukuria telefono laikiklio eskizą su matmenimis.',
+                             'Iš brėžinio suranda, kur konstrukcija per siaura 8 cm telefonui.',
+                             'Palygina kartono ir faneros privalumus pasirinktam gaminiui.')),
+                           ('Tvarus daiktų perdirbimas',
+                            ('Iš panaudotos pakuotės suplanuoja pieštukinę ir pažymi būtinas dalis.',
+                             'Palygina dviejų gaminių medžiagų sąnaudas ir atliekų kiekį.',
+                             'Randa gamybos plano žingsnį, kuriame naudojamas nereikalingas vienkartinis '
+                             'elementas.'))],
+                   '9-12': [('Prototipo bandymas',
+                             ('Pagal apkrovos matavimus nusprendžia, kurį iš trijų prototipų tobulinti.',
+                              'Sudaro trijų bandymo kriterijų lentelę: tvirtumas, kaina, medžiagų kiekis.',
+                              'Išbandymo ataskaitoje atskiria matavimo rezultatą nuo subjektyvaus '
+                              'vertinimo.')),
+                            ('Žiedinio dizaino sprendimai',
+                             ('Iš gaminio gyvavimo ciklo schemos suranda daugiausia atliekų sukeliantį '
+                              'etapą.',
+                              'Palygina taisomo ir keičiamo gaminio sąnaudas per trejus metus.',
+                              'Sukuria pakuotės dizainą, kurį būtų galima panaudoti antrą kartą.'))]},
+ 'Tikyba': {'1-4': [('Gerumo darbai',
+                     ('Iš trijų situacijų parenka atjautos veiksmą sergančiam draugui.',
+                      'Sujungia padėkos žodžius su tinkamomis kasdienėmis situacijomis.',
+                      'Iš paveikslėlių sudėlioja pagalbos kitam istoriją.')),
+                    ('Švenčių simboliai',
+                     ('Prie Kalėdų ir Velykų iliustracijų priskiria tinkamus simbolius.',
+                      'Iš trijų tradicijų atpažįsta bendruomenės susibūrimo pavyzdį.',
+                      'Palygina du šventės vaizdus ir nurodo bendrą gerumo motyvą.'))],
+            '5-8': [('Biblinio pasakojimo prasmė',
+                     ('Pagal trumpą palyginimo ištrauką susieja veikėjų poelgius su pasekmėmis.',
+                      'Iš trijų teiginių parenka tą, kuris atitinka perskaitytą tekstą.',
+                      'Palygina dviejų veikėjų pasirinkimus, nurodo, kas juos skatina.')),
+                    ('Tikėjimas ir bendruomenė',
+                     ('Pagal bendruomenės pagalbos istoriją sudėlioja savanorystės veiksmų planą.',
+                      'Iš pateiktų simbolių atpažįsta religinei tradicijai būdingus.',
+                      'Palygina dvi pagalbos formas: asmeninę ir organizuotą.'))],
+            '9-12': [('Religinio teksto interpretacija',
+                      ('Pagal pateiktą ištrauką atskiria pažodinę ir simbolinę reikšmę.',
+                       'Palygina dvi skirtingas teksto interpretacijas, remdamasis citatomis.',
+                       'Sukuria diskusijos klausimus apie žmogaus atsakomybę kitam.')),
+                     ('Religija ir visuomenė',
+                      ('Pagal istorinį šaltinį įvardija religinės bendruomenės vaidmenį.',
+                       'Palygina du etinio sprendimo pagrindimo būdus.',
+                       'Pagal situaciją apie tarpreliginį dialogą parenka pagarbų atsakymą.'))]},
+ 'Visuomeninis ugdymas': {'1-4': [('Mano miesto paslaugos',
+                                   ('Žemėlapyje sujungia biblioteką, ligoninę ir mokyklą su tinkamais '
+                                    'simboliais.',
+                                    'Pagal tris situacijas parenka, kur kreiptis pagalbos.',
+                                    'Iš paveikslėlių sudėlioja saugų maršrutą į mokyklą.')),
+                                  ('Laikas ir kalendorius',
+                                   ('Iš trijų paveikslėlių nustato, kuris vaizduoja rudenį.',
+                                    'Savaitės kalendoriuje pažymi, kuri diena eina po trečiadienio.',
+                                    'Sudėlioja įvykius „rytas–popietė–vakaras“.'))]}}
+
+
+def _band_for(grade: int, subject: str = "") -> str:
+    if grade <= 4:
+        return "1-4"
+    if subject in {"Biologija", "Fizika", "Chemija"} and grade <= 8:
+        return "7-8"
+    if subject in {"Filosofija", "Psichologija"} and grade >= 11:
+        return "11-12"
+    if grade <= 8:
+        return "5-8"
+    return "9-12"
+
 
 def _example_topics(level: str, subject: str, grade: int = 0, age: str = "") -> list[str]:
+    """Show only ideas for which three concrete examples actually exist."""
     if level == "Ikimokyklinis ugdymas":
-        if subject.startswith("Visos"):
-            return [f"{t} ({age})" for a in EARLY_AREAS[1:] for t in EARLY_EDITORIAL[a][:1]]
-        return [f"{t} ({age})" for t in EARLY_EDITORIAL.get(subject, [])]
+        areas = EARLY_AREAS[1:] if subject.startswith("Visos") else [subject]
+        return [EARLY_CURATED[(age, a)][0] for a in areas if (age, a) in EARLY_CURATED]
     if level == "Priešmokyklinis ugdymas":
-        if subject.startswith("Visos"):
-            return [t for a in PRE_AREAS[1:] for t in PRE_EDITORIAL[a][:1]]
-        return PRE_EDITORIAL.get(subject, [])
+        areas = PRE_AREAS[1:] if subject.startswith("Visos") else [subject]
+        return [PRE_CURATED[a][0] for a in areas if a in PRE_CURATED]
     if subject == "Visi dalykai":
-        return ["Pasirinkite konkretų dalyką, kad idėjos būtų tikslingesnės"]
-    if grade in GRADE_EDITORIAL.get(subject, {}):
-        return GRADE_EDITORIAL[subject][grade]
-    base = EDITORIAL.get(subject)
-    if base:
-        return [f"{t} – {grade} klasės lygmuo" for t in base]
-    return [f"{subject}: tyrinėjimo užduotys ({grade} klasė)",
-            f"{subject}: sąvokų taikymas ({grade} klasė)",
-            f"{subject}: klaidų paieška ({grade} klasė)"]
+        # Viena konkreti idėja iš skirtingų dalykų, o ne tuščias ekranas.
+        choices = []
+        for school_subject in subjects_for_grade(grade)[1:]:
+            topics = _example_topics(level, school_subject, grade, age)
+            if topics:
+                choices.append(topics[0])
+        return choices[:6]
+    by_grade = GRADE_CURATED.get(subject, {}).get(grade, [])
+    if by_grade:
+        return [name for name, _ in by_grade]
+    cards = OTHER_CURATED.get(subject, {}).get(_band_for(grade, subject), [])
+    if not cards:
+        return []
+    # Gretimoms klasėms skirtingi iš anksto sukurti pavyzdžiai.
+    chosen = cards[(grade - 1) % len(cards)]
+    return [chosen[0]]
+
+
+def _subject_for_topic(level: str, selected: str, topic: str, grade: int, age: str) -> str:
+    """Resolve the real subject when the user selects 'all' instead of one area."""
+    if not selected.startswith("Vis"):
+        return selected
+    if level == "Ikimokyklinis ugdymas":
+        for area in EARLY_AREAS[1:]:
+            record = EARLY_CURATED.get((age, area))
+            if record and record[0] == topic:
+                return area
+    elif level == "Priešmokyklinis ugdymas":
+        for area, record in PRE_CURATED.items():
+            if record[0] == topic:
+                return area
+    else:
+        for subject in subjects_for_grade(grade)[1:]:
+            if topic in _example_topics(level, subject, grade, age):
+                return subject
+    return selected
 
 
 def _read_data_file() -> list[dict]:
@@ -321,7 +1226,7 @@ def _read_data_file() -> list[dict]:
 
 def render_navigator(st, today: date, catalog_products=None):
     """V25 navigatorius: pagrindiniame ekrane tik pasirinkimas, temos ir kūrimo veiksmai."""
-    st.markdown("### 🧭 Ugdymo temų navigatorius")
+    st.markdown("### 🧭 Ugdymo temų navigatorius · V25.1")
 
     choices = ["Ikimokyklinis ugdymas", "Priešmokyklinis ugdymas"] + [f"{n} klasė" for n in range(1, 13)]
     c1, c2, c3 = st.columns([1.1, 1, 1.4], gap="small")
@@ -365,13 +1270,13 @@ def render_navigator(st, today: date, catalog_products=None):
                 st.info("Pagal planą šiuo metu aktyvių temų nėra.")
             for r in now:
                 _render_idea(st, r["tema"], subject, level, grade, age, r["status"], source_url,
-                             f"v25_now_{r['order']}", catalog_products)
+                             f"v25_now_{grade}_{subject}_{r['order']}", catalog_products)
         with tab_next:
             if not future:
                 st.caption("Artėjančių temų plane nėra.")
             for r in future:
                 _render_idea(st, r["tema"], subject, level, grade, age, r["status"], source_url,
-                             f"v25_next_{r['order']}", catalog_products)
+                             f"v25_next_{grade}_{subject}_{r['order']}", catalog_products)
         with tab_past:
             st.caption("Šios temos pagal planą jau nagrinėtos; naujų priemonių prioritetuose jų neberodome.")
             for r in past:
@@ -379,18 +1284,21 @@ def render_navigator(st, today: date, catalog_products=None):
             if not past:
                 st.caption("Kol kas praėjusių temų nėra.")
     else:
-        st.caption("Idėjos pagal pasirinktą dalyką ar sritį · dėstymo laikas dar nepatvirtintas")
+        st.caption("Konkrečios redakcinės idėjos · tai ne patvirtintas savaitinis mokymo planas")
         topics = _example_topics(level, subject, grade_num, age)
         visible = [t for t in topics if "(patikrinti oficialų" not in t and
                    not t.startswith("Pasirinkite konkretų")]
         if visible:
             st.markdown("**Ką galima sukurti?**")
             for i, topic in enumerate(visible[:6], 1):
-                _render_idea(st, topic, subject, level, grade, age,
-                             "Idėja be patvirtintos dėstymo savaitės", source_url,
-                             f"v25_general_{grade or age}_{subject}_{i}", catalog_products)
+                actual_subject = _subject_for_topic(level, subject, topic, grade_num, age)
+                actual_source = _source_choice(level, actual_subject)
+                _render_idea(st, topic, actual_subject, level, grade, age,
+                             "Idėja be patvirtintos dėstymo savaitės", actual_source,
+                             f"v25_general_{grade or age}_{actual_subject}_{i}", catalog_products)
         else:
-            st.info("Pasirinkite konkretų dalyką arba ugdymo sritį, kad matytumėte priemonių idėjas.")
+            st.info("Šiam pasirinkimui dar nėra konkrečiai parengtų užduočių. "
+                    "Pasirinkite kitą dalyką arba peržiūrėkite oficialią programą nustatymuose.")
         if not matched and level == "Mokyklinis ugdymas" and subject != "Visi dalykai":
             st.caption("Šiam dalykui dar nėra patikrinto savaitinio plano, todėl jau nagrinėtų temų nespėjame.")
 
@@ -448,10 +1356,15 @@ def _to_csv(rows: list[dict]) -> bytes:
 def _render_idea(st, topic: str, subject: str, level: str, grade: str, age: str,
                  status: str, source_url: str, key_seed: str, catalog_products=None):
     with st.expander(f"💡 {topic}", expanded=False):
-        examples = ideas_for(topic, subject, age if level == "Ikimokyklinis ugdymas" else "")
-        st.markdown("**3 užduočių pavyzdžiai**")
-        for i, ex in enumerate(examples, 1):
-            st.write(f"{i}. {ex}")
+        examples = ideas_for(topic, subject, age, int(grade) if grade else 0, level)
+        st.caption(subject + (f" · {grade} klasė" if grade else (f" · {age}" if age else "")))
+        if examples:
+            st.markdown("**3 konkrečios užduotys**")
+            for i, ex in enumerate(examples, 1):
+                st.write(f"{i}. {ex}")
+        else:
+            st.info("Šiai plano temai dar nėra individualiai parengtų užduočių. "
+                    "Galite atsisiųsti ChatGPT užklausą, tačiau neišgalvojame pavyzdžių.")
         prompt = prompt_for(level, grade, subject, age, topic, examples, source_url, status)
         st.download_button("⬇️ ChatGPT užklausa visam rinkiniui", prompt.encode("utf-8"),
                            file_name=f"protuoliukas_v25_uzklausa_{key_seed}.txt",
