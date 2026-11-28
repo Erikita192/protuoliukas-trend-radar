@@ -1,4 +1,4 @@
-"""PROTUOLIUKO GALIMYBIŲ CENTRAS V24 · Practical creator dashboard.
+"""PROTUOLIUKO GALIMYBIŲ CENTRAS V25 · Practical creator dashboard.
 
 All 68 original topics / 200 detailed ideas / original events are retained.
 No sales, GSC, GA4 or competitor demand metrics are fabricated.
@@ -18,6 +18,7 @@ import streamlit as st
 from radar import catalog as cat, school, signals as sg
 from radar import transformer as tr
 from radar import idea_details_v24 as id24
+import upgrade_v24 as v25
 from radar.crawler import CrawlConfig
 from radar.opportunities import create_actions, promote_actions, improve_actions, filter_by_time
 from radar.products import analyse_all
@@ -26,7 +27,7 @@ from radar.topics import AGE_GROUPS, evaluate_all, load_topics
 from radar.ui import esc, header, inject_css, product_card, render
 from radar.weekly import upcoming_events
 
-st.set_page_config(page_title="Protuoliuko galimybių centras · V24", page_icon="🎯", layout="wide")
+st.set_page_config(page_title="Protuoliuko galimybių centras · V25", page_icon="🎯", layout="wide")
 inject_css(st)
 st.markdown("""<style>
 /* V23: šviesus, aiškus veiksmų dizainas */
@@ -162,7 +163,7 @@ def signal_count():
     return len(signals)
 
 
-render(st, header("GALIMYBIŲ CENTRAS · V24 · ką kurti, reklamuoti ir patobulinti"))
+render(st, header("GALIMYBIŲ CENTRAS · V25 · ką kurti, reklamuoti ir patobulinti"))
 st.markdown("### Ką verta daryti dabar?")
 st.caption("Sprendimų ekranas: kelios konkrečios galimybės. Visa V21 temų ir progų bazė išsaugota atskiruose skirtukuose.")
 
@@ -182,7 +183,7 @@ CREATIONS = create_actions(TODAY, TOPICS, limit=35, occupied_topics=occupied)
 PROMOTIONS = promote_actions(TODAY, ANALYSED, signals, limit=16)
 IMPROVEMENTS = improve_actions(TODAY, ANALYSED, signals, limit=16)
 
-TABS = st.tabs(["🎯 GALIMYBĖS", "✨ IDĖJOS TRANSFORMATORIUS", "💡 IDĖJŲ BIBLIOTEKA", "📆 PROGŲ KALENDORIUS",
+TABS = st.tabs(["🎯 GALIMYBĖS", "🧭 UGDYMO TEMŲ NAVIGATORIUS", "✨ IDĖJOS TRANSFORMATORIUS", "💡 IDĖJŲ BIBLIOTEKA", "📆 PROGŲ KALENDORIUS",
                 "🛍️ MANO PRODUKTAI", "🔎 RINKOS RADINIAI", "⚙️ DUOMENYS"])
 
 with TABS[0]:
@@ -217,6 +218,9 @@ with TABS[0]:
     st.caption("Jokių privalomų darbų sąrašų ar rankinio statusų žymėjimo. Jei realių signalų nėra, sistema taip ir sako.")
 
 with TABS[1]:
+    v25.render_navigator(st, TODAY, catalog_products=cat.active_products(catalog))
+
+with TABS[2]:
     st.markdown("### ✨ Idėjos transformatorius")
     st.caption("Įkelk rastą priemonę ir ieškok naujo originalaus sprendimo tai pačiai ugdymo problemai. Nekopijuojame autorinių tekstų, vaizdų ar išskirtinio išdėstymo.")
     st.info("**Be mokamos API:** pagal tavo aprašytą ugdymo tikslą gausi šešias skirtingas veiklų kryptis ir paruoštą išsamią užklausą ChatGPT. **Su pasirenkama API:** DI gali analizuoti ir įkeltą paveikslėlį; už API naudojimą mokama atskirai.")
@@ -353,7 +357,7 @@ with TABS[1]:
                            file_name="idejos_transformatorius_uzklausa.txt", mime="text/plain", key="v23_download_prompt")
     st.caption("⚖️ Šis įrankis padeda ieškoti savitų sprendimų, bet nėra teisinis autorių teisių patikrinimas. Šaltinio failų platforma specialiai neišsaugo; naudojant DI API medžiaga siunčiama DI paslaugos teikėjui tik paspaudus mygtuką.")
 
-with TABS[2]:
+with TABS[3]:
     st.markdown("### Idėjų biblioteka")
     st.caption("Visos istorinės idėjos išsaugotos. Praėjusi data jų neištrina – čia gali ieškoti įkvėpimo bet kuriuo metu.")
     with st.expander("🌱 Mano išsaugotos idėjos iš Transformatoriaus", expanded=False):
@@ -418,7 +422,7 @@ with TABS[2]:
         st.session_state["v22_library_limit"] = limit + 24
         st.rerun()
 
-with TABS[3]:
+with TABS[4]:
     st.markdown("### Progų ir mokyklos kalendorius")
     st.caption("Visos datos išlaikytos; galima peržiūrėti ir praėjusius, ir būsimus mėnesius. Apytikslės datos pažymėtos.")
     MONTHS = ["Sausis", "Vasaris", "Kovas", "Balandis", "Gegužė", "Birželis", "Liepa", "Rugpjūtis", "Rugsėjis", "Spalis", "Lapkritis", "Gruodis"]
@@ -457,7 +461,7 @@ with TABS[3]:
             if str(source.get("url", "")).startswith("https://"):
                 st.markdown(f"[{source['name']}]({source['url']})")
 
-with TABS[4]:
+with TABS[5]:
     st.markdown("### Mano produktai")
     st.caption("Automatiškai tikrinamas realus parduotuvės katalogas. Rekomendacijų prioritetai pagal datas yra orientyras; be pardavimo statistikos tai nėra patvirtinta paklausa.")
     meta = catalog.get("meta", {})
@@ -490,7 +494,7 @@ with TABS[4]:
     for p,pr in shown[:num]:
         render(st, product_card(p,pr,TODAY))
 
-with TABS[5]:
+with TABS[6]:
     st.markdown("### Rinkos radiniai")
     st.caption("Vieta tikriems, patikrintiems konkurentų radiniams, o ne automatiškai išgalvotoms tendencijoms. Nuorodą ir šaltinį galima įkelti CSV formatu skirtuke „Duomenys“.")
     market = _market_rows()
@@ -505,7 +509,7 @@ with TABS[5]:
                    f'<p>Šaltinis: {esc(r.get("source") or "nenurodytas")} · data: {esc(r.get("observed_at") or "nenurodyta")}</p>'
                    f'<p>{esc(r.get("note") or "")}</p>{link}</div>')
 
-with TABS[6]:
+with TABS[7]:
     st.markdown("### Duomenys ir importas")
     st.caption("Duomenys nėra automatiškai prijungti prie GSC, GA4, pardavimų ar konkurentų. Čia gali importuoti savo skaičius; be jų programa nenaudoja tariamų paklausos rodiklių.")
     st.markdown("#### Pardavimų, Google Search Console ir peržiūrų CSV")
