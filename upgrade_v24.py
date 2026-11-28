@@ -310,117 +310,121 @@ def _read_data_file() -> list[dict]:
 
 
 def render_navigator(st, today: date, catalog_products=None):
-    """Naujas V25 skirtukas. Nenaudoja DI API ir nekeicia V24 duomenu."""
-    st.markdown("### 🧭 Ugdymo temų navigatorius · V25")
-    st.caption("Pagal Lietuvos bendrąsias programas. Praėjusių temų sąrašas skaičiuojamas automatiškai TIK tada, kai yra patikrintas temų eiliškumas ir trukmė; tai nėra tikras konkretaus mokytojo dienynas.")
+    """V25 navigatorius: pagrindiniame ekrane tik pasirinkimas, temos ir kūrimo veiksmai."""
+    st.markdown("### 🧭 Ugdymo temų navigatorius")
 
     choices = ["Ikimokyklinis ugdymas", "Priešmokyklinis ugdymas"] + [f"{n} klasė" for n in range(1, 13)]
-    c1, c2, c3 = st.columns([1.1, 1, 1.2])
-    choice = c1.selectbox("Klasė arba ugdymo pakopa", choices, index=0, key="v25_level")
+    c1, c2, c3 = st.columns([1.1, 1, 1.4], gap="small")
+    choice = c1.selectbox("Klasė / pakopa", choices, index=0, key="v25_level")
     level = choice if choice in choices[:2] else "Mokyklinis ugdymas"
     grade_num = int(choice.split()[0]) if level == "Mokyklinis ugdymas" else 0
     grade = str(grade_num) if grade_num else ""
     age = ""
     if level == "Ikimokyklinis ugdymas":
-        age = c2.selectbox("Amžiaus grupė", ["2–3 m.", "3–4 m.", "4–5 m."], key="v25_age")
+        age = c2.selectbox("Amžius", ["2–3 m.", "3–4 m.", "4–5 m."], key="v25_age")
         subject = c3.selectbox("Ugdymosi sritis", EARLY_AREAS, key="v25_early_area")
     elif level == "Priešmokyklinis ugdymas":
-        c2.write("**Priešmokyklinė grupė**")
+        c2.empty()
         subject = c3.selectbox("Ugdymo sritis", PRE_AREAS, key="v25_pre_area")
     else:
-        c2.write("**1–12 klasės**")
-        subject = c3.selectbox("Mokomasis dalykas", subjects_for_grade(grade_num), key="v25_subject")
+        c2.empty()
+        subject = c3.selectbox("Dalykas", subjects_for_grade(grade_num), key="v25_subject")
 
     source_url = _source_choice(level, subject)
-    st.markdown(f"**Oficialus ugdymo programos šaltinis:** [Emokykla]({source_url})")
-    if subject in UPDATES:
-        st.markdown(f"**Programos pakeitimai / rekomendacijos:** [Peržiūrėti 2026 m. medžiagą]({UPDATES[subject]})")
-    st.caption("Bendroji programa nustato ugdymo turinį, tačiau nebūtinai vienodą temų eiliškumą kiekvienoje mokykloje. Mokykloms galimi individualūs ilgalaikiai planai. Ikimokykliniame ugdyme mokyklinės atostogos automatiškai netaikomos.")
-
-    col_check, col_date = st.columns([1, 2])
-    if col_check.button("🔎 Patikrinti, ar oficialus puslapis pasiekiamas / keistas", key="v25_check_source"):
-        try:
-            state = _try_live_source(source_url)
-            if state["updated"]:
-                st.warning("Oficialus puslapis keistas po paskutinės šio modulio turinio peržiūros datos. Peržiūrėkite pakeitimus prieš taikydami temų planą.")
-            else:
-                st.success("Puslapis pasiekiamas. Tai NEREIŠKIA, kad turinio redakcija liko nepakitusi; rodomi HTTP duomenys.")
-            st.caption(f"Patikrinimas: {state['date']} · Last-Modified: {state['last_modified'] or 'neskelbiama'} · ETag: {state['etag'] or 'neskelbiama'} · fragmento kontrolinė suma: {state['hash']}")
-        except Exception as ex:
-            st.warning(f"Nepavyko patikrinti svetainės automatiškai ({type(ex).__name__}). Atidarykite oficialią nuorodą rankiniu būdu.")
-
     plan_rows = _read_data_file()
     if "v25_imported_plan" in st.session_state:
         plan_rows = plan_rows + st.session_state["v25_imported_plan"]
 
-    st.markdown("#### Šių mokslo metų temų eiga")
-    if level != "Ikimokyklinis ugdymas":
-        st.markdown(f"**Skaičiavimo data:** {today:%Y-%m-%d} · **Mokslo metai:** {SCHOOL_YEAR}")
-        st.caption(f"Mokinių atostogų šaltinis: [ŠMSM]({MINISTRY_URL}). 11–12 klasių pavasario atostogos skaičiuojamos atskirai.")
-    else:
-        st.info("Ikimokyklinio ugdymo gairėse nėra visoms grupėms privalomos temų eiliškumo lentelės. Todėl automatiškai nežymime, kad visa Lietuva tam tikrą temą jau išėjo.")
+    matched = []
+    if subject not in ("Visi dalykai", "Visos ugdymosi sritys", "Visos ugdymo sritys"):
+        matched = plan_for(plan_rows, SCHOOL_YEAR, level, grade, subject, age)
+    result = schedule(matched, today, SCHOOL_YEAR, grade_num) if matched and grade_num else []
+    past = [r for r in result if r["status"] == "Pagal planą jau nagrinėta"]
+    now = [r for r in result if r["status"] == "Aktualu dabar"]
+    future = [r for r in result if r["status"] == "Artėja"]
 
-    with st.expander("📥 Patikrinto ilgalaikio temų plano duomenys (neprivaloma)", expanded=False):
-        st.write("Jei turimas planas su kiekvienos temos trukme savaitėmis, jį galima įkelti **vieną kartą** CSV formatu. Po to praėjusių ir būsimų temų būsenos apskaičiuojamos automatiškai – nieko ranka nežymite.")
-        st.download_button("⬇️ Atsisiųsti plano CSV šabloną", CSV_TEMPLATE.encode("utf-8-sig"),
+    if result:
+        st.caption(f"{SCHOOL_YEAR} m. m. · {today:%Y-%m-%d} · temos pagal įkeltą planą")
+        m1, m2, m3 = st.columns(3)
+        m1.metric("Dabar", len(now))
+        m2.metric("Artėja", len(future))
+        m3.metric("Jau nagrinėta", len(past))
+        tab_now, tab_next, tab_past = st.tabs(["📍 Dabar", "🗓️ Artėja", "✓ Jau nagrinėta"])
+        with tab_now:
+            if not now:
+                st.info("Pagal planą šiuo metu aktyvių temų nėra.")
+            for r in now:
+                _render_idea(st, r["tema"], subject, level, grade, age, r["status"], source_url,
+                             f"v25_now_{r['order']}", catalog_products)
+        with tab_next:
+            if not future:
+                st.caption("Artėjančių temų plane nėra.")
+            for r in future:
+                _render_idea(st, r["tema"], subject, level, grade, age, r["status"], source_url,
+                             f"v25_next_{r['order']}", catalog_products)
+        with tab_past:
+            st.caption("Šios temos pagal planą jau nagrinėtos; naujų priemonių prioritetuose jų neberodome.")
+            for r in past:
+                st.markdown(f"✓ **{r['tema']}** · {r['start']:%m-%d}–{r['end']:%m-%d}")
+            if not past:
+                st.caption("Kol kas praėjusių temų nėra.")
+    else:
+        st.caption("Idėjos pagal pasirinktą dalyką ar sritį · dėstymo laikas dar nepatvirtintas")
+        topics = _example_topics(level, subject)
+        visible = [t for t in topics if "(patikrinti oficialų" not in t and
+                   not t.startswith("Pasirinkite konkretų")]
+        if visible:
+            st.markdown("**Ką galima sukurti?**")
+            for i, topic in enumerate(visible[:6], 1):
+                _render_idea(st, topic, subject, level, grade, age,
+                             "Idėja be patvirtintos dėstymo savaitės", source_url,
+                             f"v25_general_{i}", catalog_products)
+        else:
+            st.info("Pasirinkite konkretų dalyką arba ugdymo sritį, kad matytumėte priemonių idėjas.")
+        if not matched and level == "Mokyklinis ugdymas" and subject != "Visi dalykai":
+            st.caption("Šiam dalykui dar nėra patikrinto savaitinio plano, todėl jau nagrinėtų temų nespėjame.")
+
+    with st.expander("⚙️ Planai, šaltiniai ir nustatymai", expanded=False):
+        st.markdown(f"**Ugdymo programa:** [Atidaryti oficialų šaltinį]({source_url})")
+        if subject in UPDATES:
+            st.markdown(f"**Papildoma medžiaga / pakeitimai:** [Peržiūrėti]({UPDATES[subject]})")
+        st.caption("Bendrosios programos nebūtinai nurodo vienodą temų seką visoms mokykloms. "
+                   "„Jau nagrinėta“ reiškia tik pagal patikrintą planą apskaičiuotą būseną.")
+        if level != "Ikimokyklinis ugdymas":
+            st.caption(f"Mokslo metai: {SCHOOL_YEAR} · atostogų šaltinis: [ŠMSM]({MINISTRY_URL}). "
+                       "11–12 klasių pavasario atostogos skaičiuojamos atskirai.")
+        else:
+            st.caption("Darželiams mokinių atostogų kalendorius automatiškai netaikomas.")
+        if st.button("🔎 Patikrinti oficialaus puslapio pakeitimus", key="v25_check_source"):
+            try:
+                state = _try_live_source(source_url)
+                if state["updated"]:
+                    st.warning("Puslapis keistas po modulio peržiūros datos. Patikrinkite pakeitimus.")
+                else:
+                    st.success("Puslapis pasiekiamas. Tai nėra teisinis programos redakcijos patvirtinimas.")
+                st.caption(f"Tikrinta: {state['date']} · Last-Modified: {state['last_modified'] or 'nenurodyta'} "
+                           f"· ETag: {state['etag'] or 'nenurodyta'} · kontrolinė suma: {state['hash']}")
+            except Exception as ex:
+                st.warning(f"Nepavyko patikrinti automatiškai ({type(ex).__name__}). Atidarykite šaltinį.")
+        st.divider()
+        st.markdown("**Ilgalaikio plano įkėlimas**")
+        st.caption("Jei turite patikrintą temų planą su trukme savaitėmis, įkelkite jį vieną kartą. "
+                   "Programa pati suskaičiuos praėjusias ir būsimas temas.")
+        st.download_button("⬇️ CSV šablonas", CSV_TEMPLATE.encode("utf-8-sig"),
                            "ugdymo_temu_plano_sablonas_v25.csv", "text/csv", key="v25_csv_template")
-        st.caption("Stulpeliai: mokslo_metai, pakopa, klase, dalykas, amzius, tema, savaiciu_sk, temos_eile, saltinis, nuoroda, patikrinta. Vienoje eilutėje – viena tema, trukmė savaitėmis ir šaltinio nuoroda.")
-        incoming = st.file_uploader("Įkelti patikrintą mokymo planą CSV", type=["csv"], key="v25_plan_upload")
+        incoming = st.file_uploader("Įkelti planą (CSV)", type=["csv"], key="v25_plan_upload")
         if incoming is not None and st.button("Naudoti įkeltą planą", key="v25_plan_load"):
             try:
                 st.session_state["v25_imported_plan"] = parse_plan(incoming.getvalue())
-                st.success("Planas perskaitytas. Toliau datos apskaičiuojamos automatiškai.")
                 st.rerun()
             except (ValueError, UnicodeDecodeError) as exc:
                 st.error(str(exc))
         if "v25_imported_plan" in st.session_state:
-            st.download_button("⬇️ Išsaugoti įkeltą planą", incoming.getvalue() if incoming is not None else _to_csv(st.session_state["v25_imported_plan"]),
+            st.download_button("⬇️ Plano atsarginė kopija",
+                               _to_csv(st.session_state["v25_imported_plan"]),
                                "ugdymo_planas_atsargine_kopija.csv", "text/csv", key="v25_save_plan")
-            st.warning("Naršyklės sesijos duomenys nėra nuolatinė saugykla. Kad planas būtų pasiekiamas po perkrovimo, įkelkite CSV į GitHub `data/ugdymo_temų_planai_v25.csv`.")
-
-    matched = []
-    if subject not in ("Visi dalykai", "Visos ugdymosi sritys", "Visos ugdymo sritys"):
-        matched = plan_for(plan_rows, SCHOOL_YEAR, level, grade, subject, age)
-    if matched and level != "Ikimokyklinis ugdymas":
-        result = schedule(matched, today, SCHOOL_YEAR, grade_num if grade_num else 1)
-        past = [r for r in result if r["status"] == "Pagal planą jau nagrinėta"]
-        now = [r for r in result if r["status"] == "Aktualu dabar"]
-        future = [r for r in result if r["status"] == "Artėja"]
-        k1, k2, k3 = st.columns(3)
-        k1.metric("Pagal planą jau nagrinėta", len(past))
-        k2.metric("Dabar", len(now))
-        k3.metric("Artėja", len(future))
-        for title, group in [("✅ Pagal planą jau nagrinėta – nesiūlyti naujų priemonių", past),
-                             ("📍 Aktualu dabar", now), ("🗓️ Toliau laukia", future)]:
-            with st.expander(f"{title} ({len(group)})", expanded=title.startswith("📍")):
-                if not group:
-                    st.caption("Šiai grupei temų nėra.")
-                for row in group:
-                    st.markdown(f"**{row['tema']}** · {row['start']:%Y-%m-%d} – {row['end']:%Y-%m-%d} · {row['weeks']} sav.")
-                    if row.get("nuoroda"):
-                        st.caption(f"Planas: {row['saltinis']} · {row['nuoroda']} · patikrinta {row['patikrinta'] or 'nenurodyta'}")
-        featured = (now + future)[:4]  # jokių „jau mokyta“ kaip naujų rekomendacijų
-        for row in featured:
-            _render_idea(st, row["tema"], subject, level, grade, age, row["status"], source_url,
-                         key_seed=f"v25_plan_{row['order']}", catalog_products=catalog_products)
-    elif matched:
-        st.info("Ikimokyklinio ugdymo temų planas įkeltas, tačiau nėra bendro mokyklinių atostogų / savaitinių temų dėstymo kalendoriaus. Rodykite temų sąrašą pagal savo įstaigos programą.")
-        for row in matched[:25]:
-            st.write(f"• {row['tema']} · {row['weeks']} sav. pagal įstaigos planą")
-    else:
-        st.warning("Šiai klasei / sričiai dar nėra **patikrinto savaitinio ilgalaikio plano**. Todėl programa NESKELBIA, kad „trupmenas jau mokėsi“ ar kuri tema privalomai mokoma šią savaitę. Oficialią programą galite atidaryti aukščiau.")
-        st.markdown("#### Ugdymo idėjų kryptys (be patvirtintų savaičių)")
-        topics = _example_topics(level, subject)
-        if subject.startswith("Visi") or subject.startswith("Visos"):
-            st.caption("Pasirinkite konkrečią sritį arba dalyką, kad pamatytumėte išsamesnius pavyzdžius.")
-        for i, topic in enumerate(topics[:5], 1):
-            if "(patikrinti oficialų" in topic:
-                st.caption(topic)
-                continue
-            _render_idea(st, topic, subject, level, grade, age, "Laikas nepatvirtintas (idėjos kryptis)",
-                         source_url, key_seed=f"v25_general_{i}", catalog_products=catalog_products)
-    st.caption("⚖️ Sukurtos užduočių idėjos yra redakcinės, ne patvirtinto dalyko savaitinio plano išrašas. Iš tikro kalendoriaus ir plano skaičiuojamas tik patikrintas laikas; nauji programų pakeitimai tikrinami pagal oficialius šaltinius.")
-
+            st.caption("Įkeltas planas laikomas tik šioje sesijoje. Nuolatiniam saugojimui "
+                       "CSV įkelkite į GitHub `data/ugdymo_temų_planai_v25.csv`.")
 
 def _to_csv(rows: list[dict]) -> bytes:
     buf = io.StringIO()
@@ -433,19 +437,24 @@ def _to_csv(rows: list[dict]) -> bytes:
 
 def _render_idea(st, topic: str, subject: str, level: str, grade: str, age: str,
                  status: str, source_url: str, key_seed: str, catalog_products=None):
-    with st.expander(f"💡 {topic} · 3 užduočių pavyzdžiai", expanded=False):
-        st.caption(status)
+    with st.expander(f"💡 {topic}", expanded=False):
         examples = ideas_for(topic, subject, age if level == "Ikimokyklinis ugdymas" else "")
+        st.markdown("**3 užduočių pavyzdžiai**")
         for i, ex in enumerate(examples, 1):
-            st.write(f"**{i}.** {ex}")
-        if catalog_products:
-            words = {t for t in re.findall(r"[\wąčęėįšųūž]{4,}", topic.casefold()) if len(t) >= 6}
-            matches = [p for p in catalog_products if any(w in str(p.get("title", "")).casefold() for w in words)]
-            st.caption(f"Kataloge pagal dalį temos žodžių rasta galimai panašių pavadinimų: {len(matches)}. Tai nėra tikslus turinio sutapimo ar paklausos įrodymas.")
+            st.write(f"{i}. {ex}")
         prompt = prompt_for(level, grade, subject, age, topic, examples, source_url, status)
-        st.code(prompt, language="text")
-        st.download_button("⬇️ Atsisiųsti ChatGPT užklausą", prompt.encode("utf-8"),
-                           file_name=f"protuoliukas_v25_uzklausa_{key_seed}.txt", mime="text/plain", key=f"{key_seed}_prompt")
+        st.download_button("⬇️ ChatGPT užklausa visam rinkiniui", prompt.encode("utf-8"),
+                           file_name=f"protuoliukas_v25_uzklausa_{key_seed}.txt",
+                           mime="text/plain", key=f"{key_seed}_prompt")
+        with st.expander("Daugiau informacijos", expanded=False):
+            st.caption(status)
+            if catalog_products:
+                words = {t for t in re.findall(r"[\\wąčęėįšųūž]{4,}", topic.casefold()) if len(t) >= 6}
+                matches = [p for p in catalog_products
+                           if any(w in str(p.get("title", "")).casefold() for w in words)]
+                st.caption(f"Pagal temos žodžius rasta panašių katalogo pavadinimų: {len(matches)}. "
+                           "Tai nėra turinio sutapimo ar paklausos įrodymas.")
+            st.code(prompt, language="text")
 
 
 # Legacy V24 upgrade API retained unchanged because GitHub Actions still runs
