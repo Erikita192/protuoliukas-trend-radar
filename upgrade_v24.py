@@ -286,18 +286,28 @@ def _try_live_source(url: str) -> dict:
             "hash": hashlib.sha256(body).hexdigest()[:16], "updated": changed_after_review}
 
 
-def _example_topics(level: str, subject: str) -> list[str]:
+
+GRADE_EDITORIAL = {'Matematika': {1: ['Skaičiai iki 20', 'Sudėtis ir atimtis', 'Figūrų atpažinimas'], 2: ['Dviženkliai skaičiai', 'Daugybos prasmė', 'Laikas ir pinigai'], 3: ['Daugyba ir dalyba', 'Trupmena kaip dalis', 'Perimetras'], 4: ['Veiksmai su didesniais skaičiais', 'Trupmenos', 'Plotas ir duomenys'], 5: ['Natūralieji skaičiai', 'Paprastosios trupmenos', 'Kampų matavimas'], 6: ['Procentų pradmenys', 'Santykiai ir proporcijos', 'Geometrinių figūrų plotai'], 7: ['Neigiamieji skaičiai', 'Algebrinės išraiškos', 'Lygtys'], 8: ['Tiesinės funkcijos', 'Lygčių sistemos', 'Statistika'], 9: ['Kvadratinės funkcijos', 'Nelygybės', 'Panašūs trikampiai'], 10: ['Trigonometrija', 'Funkcijų grafikai', 'Erdvinė geometrija'], 11: ['Sekos', 'Trigonometrinės funkcijos', 'Išvestinės įvadas'], 12: ['Išvestinės taikymas', 'Integralų pradmenys', 'Egzamino uždavinių strategijos']}, 'Muzika': {1: ['Garsų aukštis', 'Ritmo atkartojimas', 'Muzika ir judesys'], 2: ['Ritmo piešiniai', 'Dainos frazės', 'Instrumentų garsai'], 3: ['Metriniai akcentai', 'Melodijos kryptis', 'Muzikos nuotaika'], 4: ['Natų ir pauzių trukmės', 'Instrumentų šeimos', 'Muzikinė forma'], 5: ['Ritmas ir metras', 'Melodijos motyvai', 'Liaudies muzikos bruožai'], 6: ['Muzikos formos', 'Instrumentų tembrai', 'Muzikos žanrai'], 7: ['Muzikos stiliai ir epochos', 'Daugiabalsiškumas', 'Muzika ir kultūra'], 8: ['Muzikos technologijos', 'Populiariosios muzikos žanrai', 'Muzikos analizė'], 9: ['Muzikos istorija', 'Kūrinio struktūra', 'Muzika ir visuomenė'], 10: ['Interpretacijų palyginimas', 'Šiuolaikinė muzika', 'Muzikinis projektas'], 11: ['Muzikos kalbos analizė', 'Epochų kūriniai', 'Muzikos kūryba'], 12: ['Muzikos interpretacija', 'Autorinis projektas', 'Muzikos kontekstai']}, 'Geografija': {6: ['Žemėlapio ženklai', 'Mastelis ir atstumai', 'Žemynai ir vandenynai'], 7: ['Europos geografija', 'Klimato juostos', 'Gyventojų pasiskirstymas'], 8: ['Pasaulio regionai', 'Migracija', 'Ūkinė veikla'], 9: ['Lietuvos geografinė padėtis', 'Lietuvos gamtiniai regionai', 'Lietuvos ūkis'], 10: ['Globalizacija', 'Klimato kaita', 'Urbanizacija'], 11: ['Geografiniai tyrimai', 'Geopolitiniai regionai', 'Ekonominiai ryšiai'], 12: ['Regionų analizė', 'Aplinkosauga', 'Geografinės informacijos interpretavimas']}, 'Lietuvių kalba ir literatūra': {1: ['Garsai ir raidės', 'Skiemenų sudarymas', 'Trumpų sakinių skaitymas'], 2: ['Sakinių sudarymas', 'Teksto įvykių seka', 'Žodžių rašyba'], 3: ['Teksto veikėjai', 'Kalbos dalių pradmenys', 'Pasakojimo planas'], 4: ['Pagrindinė mintis', 'Tiesioginė kalba', 'Pasakojimo kūrimas'], 5: ['Teksto tema', 'Daiktavardžio formos', 'Pasakojimo struktūra'], 6: ['Veiksmažodžio vartojimas', 'Teksto argumentai', 'Veikėjo analizė'], 7: ['Sakinio sandara', 'Teksto stilius', 'Pasakojimo analizė'], 8: ['Argumentuotas rašymas', 'Sakinio dalių ryšiai', 'Literatūros žanrai'], 9: ['Samprotavimo struktūra', 'Literatūrinė interpretacija', 'Raiškos priemonės'], 10: ['Literatūros kontekstai', 'Argumentavimo strategijos', 'Tekstų lyginimas'], 11: ['Literatūros epochos', 'Analitinis rašinys', 'Autoriaus pozicija'], 12: ['Kūrinio interpretacija', 'Probleminis rašinys', 'Teksto analizė']}}
+
+def _example_topics(level: str, subject: str, grade: int = 0, age: str = "") -> list[str]:
     if level == "Ikimokyklinis ugdymas":
         if subject.startswith("Visos"):
-            return [t for a in EARLY_AREAS[1:] for t in EARLY_EDITORIAL[a][:1]]
-        return EARLY_EDITORIAL.get(subject, [])
+            return [f"{t} ({age})" for a in EARLY_AREAS[1:] for t in EARLY_EDITORIAL[a][:1]]
+        return [f"{t} ({age})" for t in EARLY_EDITORIAL.get(subject, [])]
     if level == "Priešmokyklinis ugdymas":
         if subject.startswith("Visos"):
             return [t for a in PRE_AREAS[1:] for t in PRE_EDITORIAL[a][:1]]
         return PRE_EDITORIAL.get(subject, [])
     if subject == "Visi dalykai":
         return ["Pasirinkite konkretų dalyką, kad idėjos būtų tikslingesnės"]
-    return EDITORIAL.get(subject, [f"{subject} dalyko programos turinio nagrinėjimas (patikrinti oficialų šaltinį)"])
+    if grade in GRADE_EDITORIAL.get(subject, {}):
+        return GRADE_EDITORIAL[subject][grade]
+    base = EDITORIAL.get(subject)
+    if base:
+        return [f"{t} – {grade} klasės lygmuo" for t in base]
+    return [f"{subject}: tyrinėjimo užduotys ({grade} klasė)",
+            f"{subject}: sąvokų taikymas ({grade} klasė)",
+            f"{subject}: klaidų paieška ({grade} klasė)"]
 
 
 def _read_data_file() -> list[dict]:
@@ -370,7 +380,7 @@ def render_navigator(st, today: date, catalog_products=None):
                 st.caption("Kol kas praėjusių temų nėra.")
     else:
         st.caption("Idėjos pagal pasirinktą dalyką ar sritį · dėstymo laikas dar nepatvirtintas")
-        topics = _example_topics(level, subject)
+        topics = _example_topics(level, subject, grade_num, age)
         visible = [t for t in topics if "(patikrinti oficialų" not in t and
                    not t.startswith("Pasirinkite konkretų")]
         if visible:
@@ -378,7 +388,7 @@ def render_navigator(st, today: date, catalog_products=None):
             for i, topic in enumerate(visible[:6], 1):
                 _render_idea(st, topic, subject, level, grade, age,
                              "Idėja be patvirtintos dėstymo savaitės", source_url,
-                             f"v25_general_{i}", catalog_products)
+                             f"v25_general_{grade or age}_{subject}_{i}", catalog_products)
         else:
             st.info("Pasirinkite konkretų dalyką arba ugdymo sritį, kad matytumėte priemonių idėjas.")
         if not matched and level == "Mokyklinis ugdymas" and subject != "Visi dalykai":
